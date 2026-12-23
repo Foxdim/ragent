@@ -1,7 +1,10 @@
 pub mod agent;
 pub mod config;
 pub mod llm;
+pub mod orchestrator;
 pub mod permissions;
+pub mod roles;
 pub mod session;
 pub mod tools;
 pub mod ui;
+pub mod workspace;

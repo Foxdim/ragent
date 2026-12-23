@@ -7,8 +7,11 @@ pub mod read;
 pub mod registry;
 pub mod run;
 pub mod runtime;
+pub mod shared;
 pub mod write;
 
+use crate::roles::{Mode, Role};
+use crate::workspace;
 use anyhow::Result;
 use async_trait::async_trait;
 use serde_json::Value;
@@ -24,9 +27,46 @@ pub enum Kind {
 
 /// Tool cagrisi baglami.
 pub struct Ctx {
+    pub indexing: crate::config::IndexingConfig,
     pub cwd: PathBuf,
+    pub ragent_root: PathBuf,
     pub cancel: CancellationToken,
     pub shell: String,
+    pub role: Role,
+    pub mode: Mode,
+    pub depth: usize,
+    pub call_stack: Vec<String>,
+}
+
+impl Ctx {
+    pub fn new(
+        cwd: PathBuf,
+        ragent_root: PathBuf,
+        role: Role,
+        mode: Mode,
+        shell: String,
+        cancel: CancellationToken,
+    ) -> Self {
+        Self {
+            indexing: Default::default(),
+            cwd,
+            ragent_root,
+            cancel,
+            shell,
+            role,
+            mode,
+            depth: 0,
+            call_stack: vec![role.as_str().to_string()],
+        }
+    }
+
+    pub fn resolve(&self, path: &str) -> PathBuf {
+        workspace::resolve_path(&self.cwd, &self.ragent_root, path)
+    }
+
+    pub fn is_ragent_path(&self, path: &str) -> bool {
+        workspace::is_ragent_relative(path)
+    }
 }
 
 #[async_trait]

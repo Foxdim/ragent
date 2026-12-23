@@ -1,3 +1,5 @@
+use crate::roles::{Role, RoleSettings};
+use crate::workspace;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -12,6 +14,8 @@ pub struct LlmConfig {
     #[serde(skip_serializing)]
     pub api_key: String,
     pub model: String,
+    pub fallback_model: String,
+    pub max_attempts: u32,
     pub temperature: f32,
     pub max_tokens: u32,
     pub ctx_size: u32,
@@ -27,6 +31,8 @@ impl Default for LlmConfig {
             base_url: String::new(),
             api_key: String::new(),
             model: String::new(),
+            fallback_model: String::new(),
+            max_attempts: 3,
             temperature: 0.2,
             max_tokens: 2048,
             ctx_size: 32768,
@@ -144,12 +150,66 @@ impl Default for ShellConfig {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct GuiConfig {
+    pub host: String,
     pub port: u16,
+    #[serde(skip)]
+    pub password: String,
 }
 
 impl Default for GuiConfig {
     fn default() -> Self {
-        Self { port: 4321 }
+        Self {
+            host: "127.0.0.1".into(),
+            port: 4321,
+            password: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct OrchestratorConfig {
+    pub max_parallel: usize,
+    pub local_concurrency: usize,
+    pub max_delegation_depth: usize,
+    pub max_test_rounds: usize,
+}
+
+impl Default for OrchestratorConfig {
+    fn default() -> Self {
+        Self {
+            max_parallel: 3,
+            local_concurrency: 1,
+            max_delegation_depth: 2,
+            max_test_rounds: 3,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IndexingConfig {
+    pub paths: Vec<String>,
+    pub exclude: Vec<String>,
+    pub batch_size: usize,
+    pub top_k: usize,
+}
+
+impl Default for IndexingConfig {
+    fn default() -> Self {
+        Self {
+            paths: vec![".".into()],
+            exclude: vec![
+                ".ragent".into(),
+                ".git".into(),
+                "node_modules".into(),
+                "target".into(),
+                "dist".into(),
+                "build".into(),
+            ],
+            batch_size: 8,
+            top_k: 8,
+        }
     }
 }
 
@@ -161,6 +221,12 @@ pub struct Config {
     pub agent: AgentConfig,
     pub permissions: PermissionsConfig,
     pub shell: ShellConfig,
+    pub orchestrator: OrchestratorConfig,
+    pub indexing: IndexingConfig,
+    #[serde(skip)]
+    pub role_settings: BTreeMap<String, RoleSettings>,
+    #[serde(skip)]
+    pub ragent_root: PathBuf,
     #[serde(skip)]
     pub cwd: PathBuf,
 }
@@ -173,6 +239,10 @@ impl Default for Config {
             agent: AgentConfig::default(),
             permissions: PermissionsConfig::default(),
             shell: ShellConfig::default(),
+            orchestrator: OrchestratorConfig::default(),
+            indexing: IndexingConfig::default(),
+            role_settings: BTreeMap::new(),
+            ragent_root: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
         }
     }
@@ -233,11 +303,134 @@ impl Config {
                 cfg.llm.ctx_size = n;
             }
         }
+        if let Ok(v) = std::env::var("FOX_FALLBACK_MODEL") {
+            if !v.is_empty() {
+                cfg.llm.fallback_model = v;
+            }
+        }
+        if let Ok(v) = std::env::var("FOX_GUI_HOST") {
+            if !v.is_empty() {
+                cfg.gui.host = v;
+            }
+        }
+        if let Ok(v) = std::env::var("FOX_GUI_PASSWORD") {
+            cfg.gui.password = v;
+        }
+        cfg.ragent_root = if let Ok(v) = std::env::var("FOX_RAGENT_ROOT") {
+            if v.is_empty() {
+                workspace::resolve_ragent_root(&cfg.cwd)?
+            } else {
+                PathBuf::from(v)
+            }
+        } else {
+            workspace::resolve_ragent_root(&cfg.cwd)?
+        };
+        cfg.ragent_root = cfg
+            .ragent_root
+            .canonicalize()
+            .context("Proje kökü bulunamadı")?;
+        workspace::ensure_layout(&cfg.ragent_root)?;
+        let path = cfg.ragent_root.join(".ragent/config.json");
+        if path.is_file() {
+            let value: Value = serde_json::from_str(&std::fs::read_to_string(&path)?)
+                .context("Geçersiz .ragent/config.json")?;
+            reject_sensitive_keys(&value, "config.json")?;
+            if let Some(roles) = value["roles"].as_object() {
+                for (name, settings) in roles {
+                    Role::parse(name)?;
+                    let parsed: RoleSettings = serde_json::from_value(settings.clone())?;
+                    cfg.role_settings.insert(name.clone(), parsed);
+                }
+            }
+            if !value["orchestrator"].is_null() {
+                cfg.orchestrator = serde_json::from_value(value["orchestrator"].clone())?;
+            }
+            if !value["index"].is_null() {
+                cfg.indexing = serde_json::from_value(value["index"].clone())?;
+            }
+        }
 
         Ok(cfg)
     }
+    pub fn role_llm(&self, role: Role) -> Result<LlmConfig> {
+        let mut llm = self.llm.clone();
+        if let Some(settings) = self.role_settings.get(role.as_str()) {
+            let provider = if settings.provider.is_empty() {
+                llm.provider.clone()
+            } else {
+                settings.provider.clone()
+            };
+            let url = if settings.base_url.is_empty() && provider != llm.provider {
+                String::new()
+            } else if settings.base_url.is_empty() {
+                llm.base_url.clone()
+            } else {
+                settings.base_url.clone()
+            };
+            let model = if settings.model.is_empty() {
+                llm.model.clone()
+            } else {
+                settings.model.clone()
+            };
+            llm = llm.select(&provider, &url, &model, "")?;
+            llm.max_attempts = settings.max_attempts.clamp(1, 3);
+            if !settings.fallback_model.is_empty() {
+                llm.fallback_model = settings.fallback_model.clone();
+            }
+        }
+        Ok(llm)
+    }
+
+    pub fn role_permissions(&self, role: Role) -> PermissionsConfig {
+        let mut permissions = self.permissions.clone();
+        if let Some(settings) = self.role_settings.get(role.as_str()) {
+            // A project may restrict, but never relax, the user's permission policy.
+            for (current, requested) in [
+                (&mut permissions.write, &settings.write),
+                (&mut permissions.exec, &settings.exec),
+            ] {
+                if requested == "deny" || (requested == "ask" && current == "auto") {
+                    current.clone_from(requested);
+                }
+            }
+        }
+        permissions
+    }
 }
 
+fn reject_sensitive_keys(value: &Value, path: &str) -> Result<()> {
+    match value {
+        Value::Object(map) => {
+            for (key, child) in map {
+                anyhow::ensure!(
+                    !matches!(
+                        key.to_ascii_lowercase().as_str(),
+                        "api_key" | "apikey" | "token" | "password" | "secret"
+                    ),
+                    "API anahtarı veya parola config.json'a yazılamaz: {path}.{key}"
+                );
+                reject_sensitive_keys(child, &format!("{path}.{key}"))?;
+            }
+        }
+        Value::Array(items) => {
+            for (index, child) in items.iter().enumerate() {
+                reject_sensitive_keys(child, &format!("{path}[{index}]"))?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+pub fn is_local_endpoint(url: &str) -> bool {
+    reqwest::Url::parse(url)
+        .ok()
+        .and_then(|url| {
+            url.host_str()
+                .map(|host| matches!(host, "localhost" | "127.0.0.1" | "[::1]" | "::1"))
+        })
+        .unwrap_or(false)
+}
 pub fn runtime_root() -> Result<PathBuf> {
     let home = std::env::home_dir()
         .context("Kullanıcı dizini bulunamadı")?

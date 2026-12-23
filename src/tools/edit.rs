@@ -43,7 +43,7 @@ impl Tool for Edit {
             .and_then(|v| v.as_str())
             .context("new gerekli")?;
 
-        let path = ctx.cwd.join(path_str);
+        let path = ctx.resolve(path_str);
         if !path.is_file() {
             bail!("err: dosya yok: {path_str}");
         }

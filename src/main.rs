@@ -2,8 +2,16 @@ mod web;
 
 use anyhow::{ensure, Context, Result};
 use clap::Parser;
-use fox::{agent::Agent, config::Config, permissions::path_allowed, session::Session, ui::Ui};
-use std::{io::Write, path::PathBuf};
+use fox::{
+    agent::Agent,
+    config::Config,
+    orchestrator,
+    permissions::path_allowed,
+    roles::{Mode, Role},
+    session::Session,
+    ui::Ui,
+};
+use std::io::Write;
 use tokio_util::sync::CancellationToken;
 
 #[derive(Parser)]
@@ -20,8 +28,11 @@ struct Args {
     /// Yerel GUI ve API portu (varsayılan: 4321)
     #[arg(long)]
     port: Option<u16>,
+    /// GUI dinleme adresi (ör. 127.0.0.1 veya 0.0.0.0)
     #[arg(long)]
-    config: Option<PathBuf>,
+    host: Option<String>,
+    #[arg(long)]
+    config: Option<std::path::PathBuf>,
     #[arg(long)]
     model: Option<String>,
     #[arg(long, value_parser = ["openai", "anthropic"])]
@@ -32,6 +43,10 @@ struct Args {
     write: Option<String>,
     #[arg(long, value_parser = ["ask", "auto", "deny"])]
     exec: Option<String>,
+    #[arg(long, value_parser = ["ask", "code", "goal"])]
+    mode: Option<String>,
+    #[arg(long)]
+    role: Option<String>,
     #[arg(long)]
     json_mode: bool,
     #[arg(long)]
@@ -39,6 +54,32 @@ struct Args {
     /// Terminalde son oturumu veya belirtilen oturumu sürdür
     #[arg(long, num_args = 0..=1, default_missing_value = "latest")]
     resume: Option<String>,
+}
+
+fn prompted_mode(prompt: &str) -> Option<(Mode, String, Option<Role>)> {
+    let prompt = prompt.trim();
+    let (command, rest) = prompt
+        .split_once(char::is_whitespace)
+        .unwrap_or((prompt, ""));
+    match command {
+        "/ask" => Some((Mode::Ask, rest.trim().to_owned(), None)),
+        "/goal" => Some((Mode::Goal, rest.trim().to_owned(), None)),
+        "/code" => {
+            let rest = rest.trim();
+            let mut parts = rest.splitn(2, char::is_whitespace);
+            let first = parts.next().unwrap_or_default();
+            if let Ok(role) = Role::parse(first) {
+                Some((
+                    Mode::Code,
+                    parts.next().unwrap_or_default().trim().to_owned(),
+                    Some(role),
+                ))
+            } else {
+                Some((Mode::Code, rest.to_owned(), None))
+            }
+        }
+        _ => None,
+    }
 }
 
 #[tokio::main]
@@ -66,6 +107,9 @@ async fn main() -> Result<()> {
     if args.json_mode {
         cfg.llm.tool_mode = "json".into();
     }
+    if let Some(host) = args.host {
+        cfg.gui.host = host;
+    }
     cfg.cwd = cfg
         .cwd
         .canonicalize()
@@ -83,15 +127,18 @@ async fn main() -> Result<()> {
         Some(id) => Session::load(&cfg.cwd, id)?,
         None => Session::new(&cfg.cwd)?,
     };
-    let mut agent = Agent::new(cfg, session)?;
+    let mut agent = Agent::new(cfg.clone(), session)?;
     let ui = Ui {
         stats: args.stats,
         web: None,
+        ..Default::default()
     };
+    let cli_mode = args.mode.as_deref().map(Mode::parse).transpose()?;
+    let cli_role = args.role.as_deref().map(Role::parse).transpose()?;
     loop {
         let mut line = String::new();
         let prompt = if let Some(prompt) = &args.prompt {
-            prompt
+            prompt.clone()
         } else {
             print!("fox > ");
             std::io::stdout().flush()?;
@@ -101,12 +148,23 @@ async fn main() -> Result<()> {
             if line.trim().is_empty() {
                 continue;
             }
-            &line
+            line.trim().to_owned()
         };
+        let prompted = prompted_mode(&prompt);
         let cancel = CancellationToken::new();
-        let result = tokio::select! {
-            result = agent.turn(prompt, &ui, &cancel) => result,
-            _ = tokio::signal::ctrl_c() => { cancel.cancel(); Err(anyhow::anyhow!("İptal edildi")) }
+        let result = if let Some((mode, task, role)) = prompted.or_else(|| {
+            (cli_mode.is_some() || cli_role.is_some())
+                .then(|| (cli_mode.unwrap_or(Mode::Code), prompt.clone(), cli_role))
+        }) {
+            tokio::select! {
+                result = orchestrator::run(&cfg, &task, mode, role, &ui, &cancel) => result.map(|_| ()),
+                _ = tokio::signal::ctrl_c() => { cancel.cancel(); Err(anyhow::anyhow!("İptal edildi")) }
+            }
+        } else {
+            tokio::select! {
+                result = agent.turn(&prompt, &ui, &cancel) => result,
+                _ = tokio::signal::ctrl_c() => { cancel.cancel(); Err(anyhow::anyhow!("İptal edildi")) }
+            }
         };
         if args.prompt.is_some() {
             return result;

@@ -13,7 +13,10 @@
     "vscode": "^1.96.0"
   },
   "main": "./extension.js",
-  "files": ["extension.js", "LICENSE"],
+  "files": [
+    "extension.js",
+    "LICENSE"
+  ],
   "extensionKind": [
     "workspace"
   ],
@@ -42,6 +45,22 @@
       {
         "command": "ragent.search",
         "title": "Ragent: Kodda Anlamsal Ara"
+      },
+      {
+        "command": "ragent.searchCode",
+        "title": "Ragent: Hibrit Kod Araması"
+      },
+      {
+        "command": "ragent.chat",
+        "title": "Ragent: Moda Göre Sor (Ask/Code/Goal)"
+      },
+      {
+        "command": "ragent.login",
+        "title": "Ragent: Arayüz Token'ı"
+      },
+      {
+        "command": "ragent.logout",
+        "title": "Ragent: Kayıtlı Token'ı Sil"
       }
     ],
     "menus": {
@@ -69,6 +88,28 @@
           "default": "",
           "scope": "machine",
           "description": "Kurulu Fox programının tam yolu. Boşsa ~/.ragent/bin kullanılır."
+        },
+        "ragent.url": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Harici Fox arayüz URL'si (ör. http://127.0.0.1:4321). Boşsa yerel port kullanılır; bu ayar doluyken Fox yerel olarak başlatılmaz."
+        },
+        "ragent.mode": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "code",
+            "goal"
+          ],
+          "enumDescriptions": [
+            "Sadece soru-cevap.",
+            "Kod yazma/düzenleme modu.",
+            "Hedef güdümlü çok adımlı mod."
+          ],
+          "default": "ask",
+          "scope": "machine",
+          "description": "\"Ragent: Moda Göre Sor\" komutunda varsayılan mod."
         }
       }
     }

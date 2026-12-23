@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fox | Giriş</title>
+    <link rel="icon" href="data:," />
+    <script>
+      const scheme = matchMedia("(prefers-color-scheme: dark)");
+      let saved;
+      try { saved = localStorage.getItem("foxTheme"); } catch {}
+      document.documentElement.dataset.theme = ["light", "dark"].includes(saved)
+        ? saved
+        : scheme.matches ? "dark" : "light";
+      scheme.onchange = () => {
+        if (!saved) document.documentElement.dataset.theme = scheme.matches ? "dark" : "light";
+      };
+    </script>
+    <style>
+      * { box-sizing: border-box; }
+      :root { color-scheme: light; --bg:#f8f8f6; --panel:#fff; --ink:#242422; --muted:#676763; --line:#deded9; --brand:#ed571e; --warn:#a1461b; }
+      :root[data-theme="dark"] { color-scheme: dark; --bg:#181817; --panel:#232321; --ink:#f5f4ef; --muted:#b5b4ad; --line:#3e3e3a; --brand:#ed571e; --warn:#ffaf81; }
+      body { margin:0; min-height:100dvh; display:grid; place-items:center; padding:24px; background:var(--bg); color:var(--ink); font:15px/1.5 "Segoe UI",Arial,sans-serif; }
+      main { width:min(100%,440px); background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:28px; box-shadow:0 12px 40px #26241812; }
+      .brand { display:flex; align-items:center; gap:10px; margin-bottom:24px; }
+      .brand svg { width:34px; height:34px; }
+      h1 { margin:0; font-size:28px; letter-spacing:-1px; }
+      p { color:var(--muted); }
+      label { display:block; margin:18px 0 8px; font-size:14px; }
+      input { width:100%; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--bg); color:var(--ink); font:inherit; }
+      input:focus-visible, button:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+      button { border:0; border-radius:10px; padding:12px 16px; background:var(--brand); color:#fff; cursor:pointer; font:inherit; font-weight:600; }
+      button:disabled { opacity:.6; cursor:default; }
+      #error { min-height:22px; color:var(--warn); font-size:13px; }
+      .theme { margin-top:20px; background:var(--bg); color:var(--ink); border:1px solid var(--line); font-weight:400; }
+      @media (max-width:420px) { body { padding:12px; } main { padding:20px; } h1 { font-size:24px; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#f85c21" d="M1 3 13 10H23L35 3 32 22 18 33 4 22Z"/><path fill="#bc380e" d="M1 3 10 15 4 22ZM35 3 26 15 32 22Z"/><path fill="#fff2db" d="m4 22 9 1 5 6 5-6 9-1-14 11Z"/></svg>
+        <h1>Fox'a giriş</h1>
+      </div>
+      <p>Harici arayüze erişmek için erişim parolasını gir.</p>
+      <form id="login-form">
+        <label for="password">Erişim parolası</label>
+        <input id="password" type="password" required maxlength="4096" autocomplete="current-password" />
+        <button id="submit" type="submit">Giriş yap</button>
+        <div id="error" role="status" aria-live="polite"></div>
+      </form>
+      <button id="theme" class="theme" type="button">Temayı değiştir</button>
+    </main>
+    <script>
+      const form = document.getElementById("login-form");
+      const password = document.getElementById("password");
+      const submit = document.getElementById("submit");
+      const error = document.getElementById("error");
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        error.textContent = "";
+        submit.disabled = true;
+        try {
+          const response = await fetch("/api/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ password: password.value }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw Error(data.error || "Giriş yapılamadı");
+          location.reload();
+        } catch (cause) {
+          error.textContent = cause.message;
+          password.focus();
+          password.select();
+        } finally {
+          submit.disabled = false;
+        }
+      };
+      document.getElementById("theme").onclick = () => {
+        const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem("foxTheme", next); } catch {}
+      };
+      password.focus();
+    </script>
+  </body>
+</html>

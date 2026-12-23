@@ -8,6 +8,7 @@ use tokio::{io::AsyncWriteExt, process::Command};
 
 pub enum Runtime {
     Search,
+    SearchCode,
     Browser,
 }
 
@@ -16,14 +17,19 @@ impl Tool for Runtime {
     fn name(&self) -> &'static str {
         match self {
             Self::Search => "search",
+            Self::SearchCode => "search_code",
             Self::Browser => "browser",
         }
     }
     fn schema(&self) -> Value {
         match self {
-            Self::Search => fn_schema(
+            Self::Search | Self::SearchCode => fn_schema(
                 self.name(),
-                "Bekko ile anlamsal kod araması",
+                if matches!(self, Self::SearchCode) {
+                    "Bekko ve FTS5 ile hibrit kod araması"
+                } else {
+                    "Bekko ile anlamsal arama"
+                },
                 json!({"query":{"type":"string"}}),
                 &["query"],
             ),
@@ -37,16 +43,16 @@ impl Tool for Runtime {
     }
     fn kind(&self) -> Kind {
         match self {
-            Self::Search => Kind::Read,
+            Self::Search | Self::SearchCode => Kind::Read,
             Self::Browser => Kind::Exec,
         }
     }
     async fn call(&self, args: Value, ctx: &Ctx) -> Result<String> {
         match self {
-            Self::Search => {
+            Self::Search | Self::SearchCode => {
                 let query = args["query"].as_str().unwrap_or_default().trim();
                 ensure!(!query.is_empty(), "Kullanım: /search <sorgu>");
-                index(ctx, Some(query)).await
+                index(ctx, Some((self.name(), query))).await
             }
             Self::Browser => {
                 let url = args["url"].as_str().context("URL gerekli")?;
@@ -73,6 +79,7 @@ fn source_files(root: &Path) -> Result<Vec<String>> {
                             | "coverage"
                             | "__pycache__"
                             | "venv"
+                            | ".ragent"
                     )
                 )
         })
@@ -117,13 +124,23 @@ fn source_files(root: &Path) -> Result<Vec<String>> {
     Ok(files)
 }
 
-pub async fn index(ctx: &Ctx, query: Option<&str>) -> Result<String> {
+pub async fn index(ctx: &Ctx, query: Option<(&str, &str)>) -> Result<String> {
     let root = ctx.cwd.clone();
-    let files = tokio::task::spawn_blocking(move || source_files(&root)).await??;
+    let mut files = tokio::task::spawn_blocking(move || source_files(&root)).await??;
+    let settings = &ctx.indexing;
+    files.retain(|file| {
+        let path = Path::new(file);
+        settings
+            .paths
+            .iter()
+            .any(|dir| dir == "." || path.starts_with(dir))
+            && !settings.exclude.iter().any(|dir| path.starts_with(dir))
+    });
+    let (action, query) = query.unwrap_or(("index", ""));
     run(
         ctx,
-        if query.is_some() { "search" } else { "index" },
-        json!({"files":files,"query":query.unwrap_or_default()}),
+        action,
+        json!({"files":files,"query":query,"root":ctx.ragent_root,"batch":settings.batch_size.clamp(1,32),"topK":settings.top_k.clamp(1,50)}),
     )
     .await
 }
@@ -152,6 +169,7 @@ async fn run(ctx: &Ctx, action: &str, payload: Value) -> Result<String> {
         .arg(action)
         .current_dir(&ctx.cwd)
         .env_remove("FOX_API_KEY")
+        .env_remove("FOX_GUI_PASSWORD")
         .env_remove("OPENAI_API_KEY")
         .env_remove("ANTHROPIC_API_KEY")
         .env_remove("NODE_OPTIONS")

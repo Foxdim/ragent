@@ -350,7 +350,8 @@ impl Llm {
         );
         self.require_credentials()?;
         let mut last_err = None;
-        for attempt in 0..3 {
+        let attempts = self.cfg.max_attempts.clamp(1, 3);
+        for attempt in 0..attempts {
             if attempt > 0 {
                 let backoff = Duration::from_millis(500 * 2u64.pow(attempt - 1));
                 tokio::select! {
@@ -358,7 +359,20 @@ impl Llm {
                     _ = cancel.cancelled() => bail!("iptal edildi"),
                 }
             }
-            match self.chat_once(messages, tools, &mut on_delta, cancel).await {
+            let fallback;
+            let model =
+                if attempt > 0 && attempt + 1 == attempts && !self.cfg.fallback_model.is_empty() {
+                    let mut cfg = self.cfg.clone();
+                    cfg.model = cfg.fallback_model.clone();
+                    fallback = Self::new(cfg)?;
+                    &fallback
+                } else {
+                    self
+                };
+            match model
+                .chat_once(messages, tools, &mut on_delta, cancel)
+                .await
+            {
                 Ok(c) => return Ok(c),
                 Err(e) => {
                     if cancel.is_cancelled() {

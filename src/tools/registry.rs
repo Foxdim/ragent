@@ -1,5 +1,6 @@
 use super::Tool;
-use super::{edit, grep, info, ls, mem, read, run, runtime, write};
+use super::{edit, grep, info, ls, mem, read, run, runtime, shared, write};
+use crate::roles::{Mode, Role};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -15,8 +16,50 @@ pub fn all() -> Vec<Arc<dyn Tool>> {
         Arc::new(info::Info),
         Arc::new(mem::Mem),
         Arc::new(runtime::Runtime::Search),
+        Arc::new(runtime::Runtime::SearchCode),
         Arc::new(runtime::Runtime::Browser),
+        Arc::new(shared::Shared),
     ]
+}
+
+pub fn all_for_role(role: Role, mode: Mode) -> Vec<Arc<dyn Tool>> {
+    all()
+        .into_iter()
+        .filter(|tool| {
+            let name = tool.name();
+            if mode == Mode::Ask {
+                return matches!(
+                    name,
+                    "ls" | "read" | "grep" | "info" | "search" | "search_code"
+                );
+            }
+            if role.is_manager() {
+                return matches!(
+                    name,
+                    "ls" | "read" | "grep" | "info" | "search" | "search_code" | "write_shared"
+                );
+            }
+            name != "write_shared"
+        })
+        .collect()
+}
+
+// Delegation needs the parent session and UI, so Agent handles these calls directly.
+pub fn delegation_schema(name: &str) -> Value {
+    let description = if name == "ask_agent" {
+        "Alt ajana salt okunur soru sor"
+    } else {
+        "Alt ajana uygulama görevi ver"
+    };
+    fn_schema(
+        name,
+        description,
+        json!({
+            "role":{"type":"string","enum":["planner","backend","frontend","tester","docs","general"]},
+            "task":{"type":"string"}
+        }),
+        &["role", "task"],
+    )
 }
 
 pub fn schemas(tools: &[Arc<dyn Tool>]) -> Vec<Value> {

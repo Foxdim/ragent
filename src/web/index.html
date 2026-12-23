@@ -746,8 +746,12 @@
       </p>
       <button data-command="/index">Kodu indeksle <code>/index</code></button>
       <button data-command="/search ">Kodda anlam ara <code>/search</code></button>
+      <button data-command="/search_code ">Hibrit kod araması <code>/search_code</code></button>
       <button data-command="/browser ">Sayfa oku <code>/browser</code></button>
-      <p>Örnek: <code>/search dosya izinleri</code> veya <code>/browser https://example.org</code></p>
+      <p>Modelle çalışmak için mod seç:</p>
+      <button data-command="/ask ">Salt okunur soru <code>/ask</code></button>
+      <button data-command="/code ">Kodlama görevi <code>/code</code></button>
+      <button data-command="/goal ">Planla, uygula ve test et <code>/goal</code></button>
     </dialog>
     <dialog id="settings" aria-labelledby="settingsTitle">
       <div class="title">
@@ -1013,7 +1017,7 @@
           socket.onclose = socket.onmessage = null;
           socket.close();
         }
-        socket = new WebSocket(`ws://${location.host}/api/chat`);
+        socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/chat`);
         socket.onopen = () => {
           $("agent").className = "group online";
           $("agent").lastElementChild.textContent = "Ajan hazır";
@@ -1100,7 +1104,7 @@
           status();
           return;
         }
-        if (!selection?.model && !/^\/(proje|dosyalar|git|index|search|browser)(\s|$)/.test(prompt)) {
+        if (!selection?.model && !/^\/(proje|dosyalar|git|index|search|search_code|browser)(\s|$)/.test(prompt)) {
           $("model").click();
           return;
         }

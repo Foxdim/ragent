@@ -1,7 +1,8 @@
 use owo_colors::OwoColorize;
 use serde_json::{json, Value};
 use std::io::Write;
-use tokio::sync::{mpsc, oneshot};
+use std::sync::Arc;
+use tokio::sync::{mpsc, oneshot, Mutex};
 
 pub type Event = (Value, Option<oneshot::Sender<bool>>);
 
@@ -9,6 +10,7 @@ pub type Event = (Value, Option<oneshot::Sender<bool>>);
 pub struct Ui {
     pub stats: bool,
     pub web: Option<mpsc::UnboundedSender<Event>>,
+    pub approval_lock: Arc<Mutex<()>>,
 }
 
 impl Ui {
@@ -56,6 +58,7 @@ impl Ui {
 
     /// Single-use approval.
     pub async fn confirm(&self, name: &str, args: &Value) -> bool {
+        let _guard = self.approval_lock.lock().await;
         if let Some(tx) = &self.web {
             let (reply, rx) = oneshot::channel();
             let _ = tx.send((json!({"ask":name,"args":args}), Some(reply)));

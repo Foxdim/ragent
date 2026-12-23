@@ -37,6 +37,7 @@ async fn tool_turn_keeps_context_and_respects_denial() -> anyhow::Result<()> {
     let ui = Ui {
         stats: false,
         web: Some(tx),
+        ..Default::default()
     };
     let cancel = CancellationToken::new();
     assert!(agent.turn(" ", &ui, &cancel).await.is_err());

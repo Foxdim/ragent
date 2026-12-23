@@ -38,7 +38,7 @@ impl Tool for Write {
             .and_then(|v| v.as_str())
             .context("content gerekli")?;
 
-        let path = ctx.cwd.join(path_str);
+        let path = ctx.resolve(path_str);
         if path.exists() {
             bail!("err: dosya var: {path_str}; değiştirmek için edit kullan");
         }

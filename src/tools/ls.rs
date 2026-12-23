@@ -32,7 +32,7 @@ impl Tool for Ls {
     async fn call(&self, args: Value, ctx: &Ctx) -> Result<String> {
         let path_str = args.get("path").and_then(|v| v.as_str()).unwrap_or(".");
         let depth = args.get("depth").and_then(|v| v.as_u64()).unwrap_or(2) as usize;
-        let root = ctx.cwd.join(path_str);
+        let root = ctx.resolve(path_str);
         if !root.is_dir() {
             anyhow::bail!("err: dizin değil: {path_str}");
         }

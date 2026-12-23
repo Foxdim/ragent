@@ -41,7 +41,7 @@ impl Tool for Read {
             .max(1) as usize;
         let end_arg = args.get("end").and_then(|v| v.as_u64()).map(|v| v as usize);
 
-        let path = ctx.cwd.join(path_str);
+        let path = ctx.resolve(path_str);
         if !path.is_file() {
             anyhow::bail!("err: dosya yok: {path_str}");
         }

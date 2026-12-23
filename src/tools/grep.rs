@@ -40,7 +40,7 @@ impl Tool for Grep {
         let glob = args.get("glob").and_then(|v| v.as_str());
 
         let re = Regex::new(pattern).context("geçersiz regex")?;
-        let root = ctx.cwd.join(path_str);
+        let root = ctx.resolve(path_str);
         if !root.exists() {
             anyhow::bail!("err: yol yok: {path_str}");
         }

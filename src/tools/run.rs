@@ -43,6 +43,7 @@ impl Tool for Run {
         command
             .current_dir(&ctx.cwd)
             .env_remove("FOX_API_KEY")
+            .env_remove("FOX_GUI_PASSWORD")
             .env_remove("OPENAI_API_KEY")
             .env_remove("ANTHROPIC_API_KEY")
             .kill_on_drop(true)
