@@ -107,6 +107,11 @@ fn source_files(root: &Path) -> Result<Vec<String>> {
             .rsplit_once('.')
             .is_some_and(|(_, ext)| SOURCE_TYPES.contains(&ext))
         {
+            if !std::fs::read(entry.path())
+                .is_ok_and(|bytes| !bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok())
+            {
+                continue;
+            }
             files.push(
                 entry
                     .path()
@@ -124,23 +129,127 @@ fn source_files(root: &Path) -> Result<Vec<String>> {
     Ok(files)
 }
 
-pub async fn index(ctx: &Ctx, query: Option<(&str, &str)>) -> Result<String> {
-    let root = ctx.cwd.clone();
-    let mut files = tokio::task::spawn_blocking(move || source_files(&root)).await??;
-    let settings = &ctx.indexing;
+fn filter(
+    files: &mut Vec<String>,
+    settings: &crate::config::IndexingConfig,
+    root: &Path,
+) -> Result<()> {
+    let mut builder = ignore::gitignore::GitignoreBuilder::new(root);
+    for pattern in &settings.exclude {
+        builder.add_line(None, pattern)?;
+    }
+    let exclusions = builder.build()?;
     files.retain(|file| {
         let path = Path::new(file);
         settings
             .paths
             .iter()
             .any(|dir| dir == "." || path.starts_with(dir))
-            && !settings.exclude.iter().any(|dir| path.starts_with(dir))
+            && !exclusions
+                .matched_path_or_any_parents(path, false)
+                .is_ignore()
     });
+    Ok(())
+}
+pub async fn manage_index(cfg: &crate::config::Config, input: Value) -> Result<Value> {
+    let root = cfg.cwd.clone();
+    let base = cfg.ragent_root.join(".ragent");
+    let mut ctx = Ctx::new(
+        root.clone(),
+        cfg.ragent_root.clone(),
+        crate::roles::Role::General,
+        crate::roles::Mode::Code,
+        String::new(),
+        Default::default(),
+    );
+    ctx.indexing = cfg.indexing.clone();
+    if !input["paths"].is_null() {
+        ctx.indexing.paths = serde_json::from_value(input["paths"].clone())?;
+    }
+    if !input["exclude"].is_null() {
+        ctx.indexing.exclude = serde_json::from_value(input["exclude"].clone())?;
+    }
+    match input["action"].as_str() {
+        Some("delete") => {
+            ensure!(input["confirm"] == true, "İndeksi silmek için onay gerekli");
+            let _guard = INDEX_LOCK.lock().await;
+            for file in [
+                "index.db",
+                "index.db-wal",
+                "index.db-shm",
+                "index.db-journal",
+            ] {
+                let p = base.join(file);
+                ensure!(
+                    crate::permissions::path_allowed(&p, &cfg.ragent_root, false),
+                    "Geçersiz indeks yolu"
+                );
+                if p.is_file() {
+                    std::fs::remove_file(p)?;
+                }
+            }
+            Ok(json!({"message":"İndeks silindi","count":0}))
+        }
+        Some("build") => Ok(json!({"message":index(&ctx,None).await?})),
+        Some("status") => {
+            let p = base.join("index.db");
+            ensure!(
+                crate::permissions::path_allowed(&p, &cfg.ragent_root, false),
+                "Geçersiz indeks yolu"
+            );
+            let count = if p.is_file() {
+                rusqlite::Connection::open_with_flags(
+                    p,
+                    rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+                )?
+                .query_row("SELECT COUNT(*) FROM files", [], |r| r.get::<_, usize>(0))
+                .unwrap_or(0)
+            } else {
+                0
+            };
+            Ok(json!({"count":count,"message":format!("{count} dosya indekslendi")}))
+        }
+        Some("preview") => {
+            let mut files = tokio::task::spawn_blocking(move || source_files(&root)).await??;
+            let mut dirs = std::collections::BTreeSet::from([".".to_owned()]);
+            for f in &files {
+                for p in Path::new(f).ancestors().skip(1) {
+                    if !p.as_os_str().is_empty() {
+                        dirs.insert(p.to_string_lossy().replace('\\', "/"));
+                    }
+                }
+            }
+            filter(&mut files, &ctx.indexing, &ctx.cwd)?;
+            Ok(
+                json!({"folders":dirs,"count":files.len(),"message":format!("{} dosya seçildi",files.len())}),
+            )
+        }
+        _ => anyhow::bail!("Geçersiz indeks işlemi"),
+    }
+}
+static INDEX_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+#[async_trait]
+trait Embedder {
+    async fn search(&self, ctx: &Ctx, action: &str, payload: Value) -> Result<String>;
+}
+struct Bekko;
+#[async_trait]
+impl Embedder for Bekko {
+    async fn search(&self, ctx: &Ctx, action: &str, payload: Value) -> Result<String> {
+        run(ctx, action, payload).await
+    }
+}
+pub async fn index(ctx: &Ctx, query: Option<(&str, &str)>) -> Result<String> {
+    let _guard = INDEX_LOCK.lock().await;
+    let root = ctx.cwd.clone();
+    let mut files = tokio::task::spawn_blocking(move || source_files(&root)).await??;
+    let settings = &ctx.indexing;
+    filter(&mut files, settings, &ctx.cwd)?;
     let (action, query) = query.unwrap_or(("index", ""));
-    run(
+    Bekko.search(
         ctx,
         action,
-        json!({"files":files,"query":query,"root":ctx.ragent_root,"batch":settings.batch_size.clamp(1,32),"topK":settings.top_k.clamp(1,50)}),
+        json!({"files":files,"query":query,"root":ctx.ragent_root,"batch":settings.batch_size.clamp(1,32),"topK":settings.top_k.clamp(1,10)}),
     )
     .await
 }
@@ -168,8 +277,8 @@ async fn run(ctx: &Ctx, action: &str, payload: Value) -> Result<String> {
         .arg(path)
         .arg(action)
         .current_dir(&ctx.cwd)
-        .env_remove("FOX_API_KEY")
-        .env_remove("FOX_GUI_PASSWORD")
+        .env_remove("RAGENT_API_KEY")
+        .env_remove("RAGENT_GUI_PASSWORD")
         .env_remove("OPENAI_API_KEY")
         .env_remove("ANTHROPIC_API_KEY")
         .env_remove("NODE_OPTIONS")

@@ -44,7 +44,7 @@ impl Tool for Shared {
             ctx.role.is_manager()
                 && matches!(
                     relative.to_str(),
-                    Some("PROJECT.md" | "CHANGE.md" | "contracts.md")
+                    Some("PROJECT.md" | "CHANGE.md" | "contracts.md" | "DECISIONS.md")
                 ),
             "Manager yalnızca ortak dosyaları yazabilir"
         );

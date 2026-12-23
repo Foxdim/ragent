@@ -1,11 +1,11 @@
-const vscode = require("vscode");
-const fs = require("node:fs");
-const path = require("node:path");
-const os = require("node:os");
-const { spawn } = require("node:child_process");
-const { setTimeout: delay } = require("node:timers/promises");
+import * as vscode from "vscode";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as os from "node:os";
+import { spawn, ChildProcess } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 
-const children = new Set();
+const children = new Set<ChildProcess>();
 const home = path.join(os.homedir(), ".ragent");
 const config = path.join(home, "config.toml");
 const MODES = { ask: "Ask", code: "Code", goal: "Goal" };
@@ -16,14 +16,14 @@ function settings() {
 
 function binaryPath() {
   return (
-    settings().get("binary") ||
-    path.join(home, "bin", process.platform === "win32" ? "fox.exe" : "fox")
+    settings().get<string>("binary") ||
+    path.join(home, "bin", process.platform === "win32" ? "ragent.exe" : "ragent")
   );
 }
 
 // Returns the GUI base URL: ragent.url when set, otherwise the local port.
 function guiUrl() {
-  const url = (settings().get("url") || "").trim();
+  const url = settings().get("url", "").trim();
   if (url) {
     try {
       const parsed = new URL(url);
@@ -45,7 +45,7 @@ function secretKey() {
   return `ragent.token:${new URL(guiUrl()).origin}`;
 }
 
-async function storedToken(context) {
+async function storedToken(context:vscode.ExtensionContext) {
   try {
     return (await context.secrets.get(secretKey())) || "";
   } catch {
@@ -53,16 +53,16 @@ async function storedToken(context) {
   }
 }
 
-function start(cwd, args, output) {
+function start(cwd:string, args:string[], output:vscode.OutputChannel, password = "") {
   const binary = binaryPath();
   if (!path.isAbsolute(binary) || !fs.existsSync(binary) || !fs.existsSync(config)) {
-    throw Error("Fox kurulumu bulunamadı. Önce install.sh veya install.ps1 çalıştırın.");
+    throw Error("Ragent kurulumu bulunamadı. Önce install.sh veya install.ps1 çalıştırın.");
   }
   const child = spawn(binary, ["--config", config, ...args], {
     cwd,
     windowsHide: true,
     shell: false,
-    env: { ...process.env, FOX_CWD: cwd },
+    env: { ...process.env, RAGENT_CWD: cwd, ...(password ? {RAGENT_GUI_PASSWORD:password} : {}) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   children.add(child);
@@ -75,7 +75,7 @@ function start(cwd, args, output) {
   return child;
 }
 
-function canonical(folder) {
+function canonical(folder:string) {
   try {
     const real = fs.realpathSync.native(folder);
     return process.platform === "win32" ? real.replace(/^\\\\\?\\/, "").toLowerCase() : real;
@@ -85,43 +85,43 @@ function canonical(folder) {
 }
 
 // Probes <base>/api/status. Returns { reachable, status } or throws a clear error.
-async function probe(base, token) {
-  const headers = token ? { Authorization: "Bearer " + token } : {};
+async function probe(base:string, token:string) {
+  const headers:Record<string,string> = token ? { Authorization: "Bearer " + token } : {};
   let response;
   try {
     response = await fetch(base + "/api/status", {
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(8000),
       redirect: "error",
       headers,
     });
   } catch (error) {
     if (error.cause?.code === "ECONNREFUSED") return { reachable: false };
     throw Error(
-      `${base} adresine ulaşılamadı. Fox sunucusunun çalıştığından ve ragent.url / ragent.port ayarlarının doğru olduğundan emin olun.`,
+      `${base} adresine ulaşılamadı. Ragent sunucusunun çalıştığından ve ragent.url / ragent.port ayarlarının doğru olduğundan emin olun.`,
     );
   }
   if (response.status === 401 || response.status === 403)
     throw Error(
-      "Fox erişimi reddetti. \"Ragent: Arayüz Token'ı\" komutuyla arayüz parolasını girin.",
+      "Ragent erişimi reddetti. \"Ragent: Arayüz Token'ı\" komutuyla arayüz parolasını girin.",
     );
   const status = await response.json().catch(() => null);
   if (!response.ok || status?.app !== "ragent" || !status.workspacePath)
-    throw Error(`${base} adresinde Fox arayüzü değil, başka bir uygulama çalışıyor.`);
+    throw Error(`${base} adresinde Ragent arayüzü değil, başka bir uygulama çalışıyor.`);
   return { reachable: true, status };
 }
 
-async function open(context, cwd, output, external) {
+async function open(context:vscode.ExtensionContext, cwd:string, output:vscode.OutputChannel, external:boolean) {
   const base = guiUrl();
   const token = await storedToken(context);
   // A custom ragent.url points at a server we do not manage: never spawn for it.
-  const managed = !(settings().get("url") || "").trim();
+  const managed = !settings().get("url", "").trim();
 
   async function ready() {
     const result = await probe(base, token);
     if (!result.reachable) return false;
     if (managed && canonical(result.status.workspacePath) !== canonical(cwd))
       throw Error(
-        "Fox başka bir projede çalışıyor. ragent.port ayarını değiştirin veya diğer Fox oturumunu kapatın.",
+        "Ragent başka bir projede çalışıyor. ragent.port ayarını değiştirin veya diğer Ragent oturumunu kapatın.",
       );
     return true;
   }
@@ -131,13 +131,14 @@ async function open(context, cwd, output, external) {
       throw Error(
         `Ragent arayüzü ${base} adresinde yanıt vermiyor. Sunucuyu başlatın veya ragent.url ayarını kontrol edin.`,
       );
-    const child = start(cwd, ["--port", String(settings().get("port", 4321))], output);
+    if (!token && !process.env.RAGENT_GUI_PASSWORD) throw Error("Önce Ragent: Arayüz Token'ı ile parola belirleyin.");
+    const child = start(cwd, ["--port", String(settings().get("port", 4321))], output,token);
     try {
       const end = Date.now() + 10000;
       while (!(await ready())) {
         if (!children.has(child) || Date.now() >= end)
           throw Error(
-            "Fox başlatılamadı (sunucu 10 saniye içinde hazır olmadı). Ragent çıktı kanalını kontrol edin.",
+            "Ragent başlatılamadı (sunucu 10 saniye içinde hazır olmadı). Ragent çıktı kanalını kontrol edin.",
           );
         await delay(150);
       }
@@ -155,9 +156,9 @@ async function open(context, cwd, output, external) {
 // Resolves a trusted, local workspace folder; returns null when the user cancels.
 async function pickFolder() {
   if (!vscode.workspace.isTrusted)
-    throw Error("Çalışma alanı güvenilmiyor. Fox sadece güvenilen yerel projelerde çalışır.");
+    throw Error("Çalışma alanı güvenilmiyor. Ragent sadece güvenilen yerel projelerde çalışır.");
   const root = vscode.workspace.workspaceFolders;
-  if (!root?.length) throw Error("Fox için önce bir proje klasörü açın.");
+  if (!root?.length) throw Error("Ragent için önce bir proje klasörü açın.");
   const editor = vscode.window.activeTextEditor;
   const current = editor && vscode.workspace.getWorkspaceFolder(editor.document.uri);
   const folder =
@@ -168,12 +169,12 @@ async function pickFolder() {
   return { cwd: folder.uri.fsPath, editor, current };
 }
 
-async function runPrompt(cwd, prompt, output) {
+async function runPrompt(cwd:string, prompt:string, output:vscode.OutputChannel) {
   output.show(true);
   await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "Ragent: Bekko", cancellable: true },
     (_, token) =>
-      new Promise((resolve, reject) => {
+      new Promise<void>((resolve, reject) => {
         const proc = start(cwd, [prompt], output);
         const cancel = token.onCancellationRequested(() => proc.kill());
         proc.once("error", reject);
@@ -186,9 +187,31 @@ async function runPrompt(cwd, prompt, output) {
   );
 }
 
-function activate(context) {
+export function activate(context:vscode.ExtensionContext) {
   const output = vscode.window.createOutputChannel("Ragent");
   context.subscriptions.push(output);
+  context.subscriptions.push(vscode.commands.registerCommand("ragent.sessions",async()=>{
+    try {
+      const folder=await pickFolder(); if(!folder)return;
+      const base=guiUrl(), token=await storedToken(context);
+      const request=async (route:string)=>{
+        const response=await fetch(base+route,{headers:{Authorization:`Bearer ${token}`},redirect:"error",signal:AbortSignal.timeout(10000)});
+        if(!response.ok)throw Error(`Ragent HTTP ${response.status}: sunucuyu ve arayüz parolasını kontrol edin.`);
+        return response.json();
+      };
+      const projects=await request("/api/projects") as {projects:string[]};
+      const project=projects.projects.find(p=>canonical(p)===canonical(folder.cwd))??await vscode.window.showQuickPick(projects.projects,{title:"Ragent projesi"});
+      if(!project)return;
+      const query="?project="+encodeURIComponent(project);
+      const rows=await request("/api/sessions"+query) as {id:string,title:string}[];
+      if(!rows.length)return vscode.window.showInformationMessage("Bu projede konuşma yok.");
+      const selected=await vscode.window.showQuickPick(rows.map(row=>({label:row.title,description:row.id})),{title:"Ragent konuşmaları"});
+      if(!selected)return;
+      const session=await request("/api/sessions/"+encodeURIComponent(selected.description)+query) as {messages:{role:string,text:string}[]};
+      const doc=await vscode.workspace.openTextDocument({language:"plaintext",content:session.messages.map(m=>`${m.role}: ${m.text}`).join("\n\n")});
+      await vscode.window.showTextDocument(doc);
+    } catch(error){vscode.window.showErrorMessage(error.message);}
+  }));
 
   for (const action of ["open", "external"]) {
     context.subscriptions.push(
@@ -218,7 +241,7 @@ function activate(context) {
     }),
   );
 
-  async function searchPrompt(command, title) {
+  async function searchPrompt(command:string, title:string) {
     try {
       const picked = await pickFolder();
       if (!picked) return;
@@ -266,7 +289,7 @@ function activate(context) {
         if (!mode) return;
         const text = await vscode.window.showInputBox({
           title: `Ragent: ${mode.label} modu`,
-          prompt: "Fox'a gönderilecek komutu yazın",
+          prompt: "Ragent'a gönderilecek komutu yazın",
           ignoreFocusOut: true,
         });
         if (!text?.trim()) return;
@@ -282,14 +305,14 @@ function activate(context) {
     vscode.commands.registerCommand("ragent.login", async () => {
       try {
         const value = await vscode.window.showInputBox({
-          title: "Fox arayüz token'ı",
+          title: "Ragent arayüz token'ı",
           prompt: "Token gizli alana yazılır; ayar dosyasına veya loglara kaydedilmez.",
           password: true,
           ignoreFocusOut: true,
         });
         if (!value?.trim()) return;
         await context.secrets.store(secretKey(), value.trim());
-        vscode.window.showInformationMessage("Fox token'ı güvenli şekilde kaydedildi.");
+        vscode.window.showInformationMessage("Ragent token'ı güvenli şekilde kaydedildi.");
       } catch (error) {
         vscode.window.showErrorMessage(error.message);
       }
@@ -301,7 +324,7 @@ function activate(context) {
       try {
         await context.secrets.delete(secretKey());
         vscode.window.showInformationMessage(
-          "Bu sunucu için kaydedilmiş Fox token'ı silindi.",
+          "Bu sunucu için kaydedilmiş Ragent token'ı silindi.",
         );
       } catch (error) {
         vscode.window.showErrorMessage(error.message);
@@ -310,7 +333,6 @@ function activate(context) {
   );
 }
 
-function deactivate() {
+export function deactivate() {
   for (const child of children) child.kill();
 }
-module.exports = { activate, deactivate };

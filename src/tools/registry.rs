@@ -27,17 +27,27 @@ pub fn all_for_role(role: Role, mode: Mode) -> Vec<Arc<dyn Tool>> {
         .into_iter()
         .filter(|tool| {
             let name = tool.name();
-            if mode == Mode::Ask {
+            if role.is_manager() {
+                return mode != Mode::Ask && name == "write_shared";
+            }
+            if mode == Mode::Ask
+                || matches!(
+                    role.as_str(),
+                    "planner" | "researcher" | "architect" | "reviewer" | "security"
+                )
+            {
                 return matches!(
                     name,
                     "ls" | "read" | "grep" | "info" | "search" | "search_code"
                 );
             }
-            if role.is_manager() {
-                return matches!(
-                    name,
-                    "ls" | "read" | "grep" | "info" | "search" | "search_code" | "write_shared"
-                );
+            if name == "run"
+                && !matches!(
+                    role.as_str(),
+                    "general" | "backend" | "frontend" | "tester" | "devops"
+                )
+            {
+                return false;
             }
             name != "write_shared"
         })
@@ -55,7 +65,7 @@ pub fn delegation_schema(name: &str) -> Value {
         name,
         description,
         json!({
-            "role":{"type":"string","enum":["planner","backend","frontend","tester","docs","general"]},
+            "role":{"type":"string"},
             "task":{"type":"string"}
         }),
         &["role", "task"],

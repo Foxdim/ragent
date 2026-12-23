@@ -1,11 +1,14 @@
 [package]
-name = "fox"
+name = "ragent"
 version = "0.1.0"
 edition = "2021"
 description = "Minimal-prefill, hiz odakli yerel model ajanı"
 
 [dependencies]
 anyhow = "1"
+argon2 = "0.5"
+rusqlite = {version="0.37", features=["bundled"]}
+tempfile = "3"
 async-trait = "0.1"
 axum = { version = "0.7", features = ["ws"] }
 clap = { version = "4", features = ["derive"] }

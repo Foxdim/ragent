@@ -1,5 +1,6 @@
 pub mod agent;
 pub mod config;
+pub mod isolation;
 pub mod llm;
 pub mod orchestrator;
 pub mod permissions;

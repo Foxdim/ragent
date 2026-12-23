@@ -73,6 +73,11 @@ impl Tool for Grep {
                 Err(_) => continue,
             };
             let path = entry.path();
+            if !path.strip_prefix(&ctx.cwd).is_ok_and(|p| {
+                crate::permissions::safe_relative(&p.to_string_lossy().replace('\\', "/"))
+            }) {
+                continue;
+            }
             if !entry.file_type().is_some_and(|t| t.is_file()) {
                 continue;
             }

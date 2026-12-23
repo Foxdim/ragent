@@ -8,12 +8,18 @@ pub type Event = (Value, Option<oneshot::Sender<bool>>);
 
 #[derive(Debug, Clone, Default)]
 pub struct Ui {
+    pub quiet: bool,
     pub stats: bool,
     pub web: Option<mpsc::UnboundedSender<Event>>,
     pub approval_lock: Arc<Mutex<()>>,
 }
 
 impl Ui {
+    pub fn event(&self, event: Value) {
+        if let Some(tx) = &self.web {
+            let _ = tx.send((event, None));
+        }
+    }
     pub fn line(&self, s: &str) {
         println!("{s}");
     }
@@ -27,6 +33,9 @@ impl Ui {
     }
 
     pub fn assistant_delta(&self, s: &str) {
+        if self.quiet {
+            return;
+        }
         if let Some(tx) = &self.web {
             let _ = tx.send((json!({"delta":s}), None));
             return;
@@ -37,7 +46,7 @@ impl Ui {
     }
 
     pub fn newline(&self) {
-        if self.web.is_none() {
+        if self.web.is_none() && !self.quiet {
             println!();
         }
     }

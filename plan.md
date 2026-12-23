@@ -1,12 +1,14 @@
-# PLAN.md — `fox` : Minimal-Prefill, Hız Odaklı Rust Ajanı
+# PLAN.md — `ragent` : Minimal-Prefill, Hız Odaklı Rust Ajanı
+
+Bu belge ilk tasarımın arşividir. Güncel kurulum, çoklu ajan ve güvenlik davranışları için [README.md](README.md) dosyasına bakın.
 
 ## Kurulum ve kullanım
 
 - Depoyu klonlayıp kök dizininde Linux/macOS için `./install.sh --vscode`, Windows PowerShell için `./install.ps1 --vscode` çalıştır. Kaynaktan derleme için Linux'ta C derleyicisi, macOS'te Xcode Command Line Tools, Windows'ta Visual Studio C++ Build Tools gerekir. Linux'ta Chromium sistem kitaplıkları eksikse `--with-deps` seçeneği sistem paketlerini kurar ve yönetici izni isteyebilir.
-- Kurulum Rust ve Node.js 22+ eksikse indirir. Kilitli paketler, Chromium ve Bekko A8M ilk kurulumda internet kullanır. `--vscode` isteğe bağlıdır; `ragent.vsix` üretir. `code --install-extension ragent.vsix` ile kur.
+- Kurulum Rust ve Node.js 22.13+ eksikse indirir (`--package-only` Rust derleyicisi gerektirmez). Kilitli paketler, Chromium ve Bekko A8M ilk kurulumda internet kullanır. `--vscode` isteğe bağlıdır; `ragent.vsix` üretir. `code --install-extension ragent.vsix` ile kur.
 - VS Code komut paletinde `Ragent: Sohbeti Aç`, `Ragent: Tarayıcıda Aç`, `Ragent: Kodu İndeksle` ve `Ragent: Kodda Anlamsal Ara` kullanılabilir. Eklenti, güvenilen bir proje klasörü gerektirir. `ragent.port` ve `ragent.binary` kullanıcı ayarlarıdır. Remote SSH ile kurulum ve uzantı uzak makinede olmalıdır.
-- Çalışmak istediğin klasörde `~/.ragent/bin/fox` (Windows: `& "$HOME\.ragent\bin\fox.exe"`) çalıştır. GUI `http://127.0.0.1:4321` adresinde açılabilir. `--port`, `FOX_PORT` veya `~/.ragent/config.toml` ile değiştir. Terminal için `--cli` ekle.
-- **Model ekle** ile OpenAI uyumlu Chat Completions veya Anthropic Messages seç. API kök adresine sürüm yolunu dahil et, ör. `https://api.openai.com/v1` veya `https://api.anthropic.com/v1`. Model listesini getir veya model kimliğini yaz. Birden çok modeli kaydedebilirsin. GUI anahtarı sekme kapanınca silinir. Resmi adreslerde `OPENAI_API_KEY` ve `ANTHROPIC_API_KEY`, ayarlı sağlayıcıda `FOX_API_KEY` kullanılır. CLI: `--provider anthropic --model MODEL` veya `--provider openai --base-url URL --model MODEL`.
+- Çalışmak istediğin klasörde `~/.ragent/bin/ragent` (Windows: `& "$HOME\.ragent\bin\ragent.exe"`) çalıştır. GUI `http://127.0.0.1:4321` adresinde açılabilir. `--port`, `RAGENT_PORT` veya `~/.ragent/config.toml` ile değiştir. Terminal için `--cli` ekle.
+- **Model ekle** ile OpenAI uyumlu Chat Completions veya Anthropic Messages seç. API kök adresine sürüm yolunu dahil et, ör. `https://api.openai.com/v1` veya `https://api.anthropic.com/v1`. Model listesini getir veya model kimliğini yaz. Birden çok modeli kaydedebilirsin. GUI anahtarı sekme kapanınca silinir. Resmi adreslerde `OPENAI_API_KEY` ve `ANTHROPIC_API_KEY`, ayarlı sağlayıcıda `RAGENT_API_KEY` kullanılır. CLI: `--provider anthropic --model MODEL` veya `--provider openai --base-url URL --model MODEL`.
 - `/index`, `/search dosya izinleri`, `/browser https://example.org`, `/proje`, `/dosyalar` ve `/git` sohbet modeli olmadan çalışır. Bekko CPU üzerinde yerel çalışır; `~/.ragent/hf` ve `~/.ragent/workspaces` önbelleklerini kullanır. `.gitignore` ve gizli dosya filtreleri uygulanır. Playwright geçici tarayıcıyla onaylı sayfadan metin okur, kullanıcı profilini paylaşmaz.
 - Oturumlar `.agent/sessions` altında tutulur. Bu dizini Git dışında tut. Ajanın erişebildiği dosya ve araç çıktıları sonraki sohbetlerde seçili API'ye gönderilebilir. Yalnızca güvendiğin projelerde çalıştır, gizli bilgi içeren dosyaları erişilebilir tutma. Kabuk komutları bir güvenlik alanıyla sınırlandırılmaz.
 
@@ -29,7 +31,7 @@ Hedef: Yerel modellerde (llama.cpp / LM Studio / vLLM / Ollama OpenAI uyumlu end
 
 ## 1. Varsayımlar
 
-- Fox bir LLM sunucusu sağlamaz. Kullanıcı OpenAI uyumlu Chat Completions veya Anthropic Messages sağlayıcısını seçer.
+- Ragent bir LLM sunucusu sağlamaz. Kullanıcı OpenAI uyumlu Chat Completions veya Anthropic Messages sağlayıcısını seçer.
 - `cache_prompt`, `id_slot` gibi sunucuya özel alanlar `extra_body` ile config'ten geçirilir; desteklemeyen sunucu bunları yok sayar.
 - Model native tool calling destekler; desteklemezse `tool_mode = "json"`.
 - Tek kullanıcı, tek oturum, tek slot (paralel ajan yok).
@@ -72,7 +74,7 @@ Hedef: Yerel modellerde (llama.cpp / LM Studio / vLLM / Ollama OpenAI uyumlu end
 | `ui`          | Çıktı, onay istemi, metrik satırı                                                                                             |
 
 ```
-fox/
+ragent/
 ├─ Cargo.toml
 ├─ run.bat
 ├─ config.toml
@@ -171,7 +173,7 @@ Bütçeyi aşan değişiklik testte fail eder (bkz. §10).
 ### System prompt (taslak, ~200 token)
 
 ```
-Sen `fox`, terminalde çalışan kodlama ajanısın. Dizin: {cwd}. OS: {os}.
+Sen `ragent`, terminalde çalışan kodlama ajanısın. Dizin: {cwd}. OS: {os}.
 Kurallar:
 - Kısa yaz. Önce araçla bak, sonra yap. Varsayma.
 - Dosyayı tamamen okuma; ls/grep ile bul, read ile aralık oku.
@@ -393,8 +395,8 @@ Araç yoksa düz metinle cevapla.
 ```toml
 [llm]
 provider    = "openai"           # openai | anthropic
-base_url    = ""                 # env: FOX_BASE_URL
-model       = ""                 # env: FOX_MODEL
+base_url    = ""                 # env: RAGENT_BASE_URL
+model       = ""                 # env: RAGENT_MODEL
 temperature = 0.2
 max_tokens  = 2048
 ctx_size    = 32768              # compaction eşiği için
@@ -414,8 +416,8 @@ allow_outside = false
 windows = "powershell"           # powershell | cmd | bash
 ```
 
-Env eşlemesi: `FOX_BASE_URL`, `FOX_API_KEY`, `FOX_MODEL`, `FOX_CTX`.
-CLI: `fox [PROMPT] [--resume [ID]] [--model M] [--base-url U] [--write MODE] [--exec MODE] [--json-mode] [--stats] [--config PATH]`
+Env eşlemesi: `RAGENT_BASE_URL`, `RAGENT_API_KEY`, `RAGENT_MODEL`, `RAGENT_CTX`.
+CLI: `ragent [PROMPT] [--resume [ID]] [--model M] [--base-url U] [--write MODE] [--exec MODE] [--json-mode] [--stats] [--config PATH]`
 Argümansız çalışırsa interaktif REPL; `PROMPT` verilirse tek seferlik.
 
 ### `run.bat`
@@ -432,7 +434,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-set BIN=target\release\fox.exe
+set BIN=target\release\ragent.exe
 set NEEDBUILD=0
 if not exist "%BIN%" set NEEDBUILD=1
 if %NEEDBUILD%==0 (
@@ -440,14 +442,14 @@ if %NEEDBUILD%==0 (
   if errorlevel 1 set NEEDBUILD=1
 )
 if %NEEDBUILD%==1 (
-  echo [fox] derleniyor...
+  echo [ragent] derleniyor...
   cargo build --release || exit /b 1
 )
 
 "%BIN%" %*
 ```
 
-- Çalışma dizini olarak **çağrıldığı dizin** kullanılmalı: `run.bat` içinde `cd` yapılırsa ajan yanlış dizinde başlar. Çözüm: `set FOX_CWD=%CD%` başta kaydedilir, `cd` sonrası binary `FOX_CWD`'yi çalışma dizini olarak alır.
+- Çalışma dizini olarak **çağrıldığı dizin** kullanılmalı: `run.bat` içinde `cd` yapılırsa ajan yanlış dizinde başlar. Çözüm: `set RAGENT_CWD=%CD%` başta kaydedilir, `cd` sonrası binary `RAGENT_CWD`'yi çalışma dizini olarak alır.
 
 ---
 
@@ -455,7 +457,7 @@ if %NEEDBUILD%==1 (
 
 - **Birim**: SSE ayrıştırıcı (parçalı tool_call delta'ları), JSON fallback ayrıştırıcı, edit eşleşme kuralları, çıktı kırpma, path sınırı, compaction.
 - **Entegrasyon**: `axum` ile yazılmış mock OpenAI-uyumlu sunucu (dev-dependency); senaryolar: düz cevap, tek tool, paralel tool, hatalı tool, kesilen akış, 429/500 yeniden deneme.
-- **Bütçe testi**: `fox --dry-run-prompt` ilk isteği basar; testte tahmini token < 1.500 doğrulanır (CI'da regresyon bekçisi).
+- **Bütçe testi**: `ragent --dry-run-prompt` ilk isteği basar; testte tahmini token < 1.500 doğrulanır (CI'da regresyon bekçisi).
 - **Cache testi**: ardışık iki isteğin `messages` prefix'inin byte-byte aynı olduğu doğrulanır (sorun çıkaran en yaygın hata).
 - **Manuel kabul**: gerçek llama-server üzerinde ilk istek prompt_tokens < 1.500, ikinci turda `cache_n` ≈ önceki prompt uzunluğu.
 

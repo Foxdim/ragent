@@ -247,17 +247,31 @@ impl Accumulator {
 pub struct Llm {
     client: reqwest::Client,
     cfg: LlmConfig,
+    sem: std::sync::Arc<tokio::sync::Semaphore>,
 }
 
 impl Llm {
     pub fn new(mut cfg: LlmConfig) -> Result<Self> {
         cfg.base_url = LlmConfig::endpoint(&cfg.provider, &cfg.base_url)?;
+        if cfg.concurrency == 0 {
+            cfg.concurrency = if crate::config::is_local_endpoint(&cfg.base_url) {
+                1
+            } else {
+                4
+            };
+        }
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .tcp_nodelay(true)
             .build()
             .context("http client olusturulamadi")?;
-        Ok(Self { client, cfg })
+        let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(cfg.concurrency.clamp(1, 16)));
+        Ok(Self { client, cfg, sem })
+    }
+
+    /// Ayni model uzerinden eszamanlı istek limiti (RAGENT_PROMPT.md §10).
+    pub fn concurrency(&self) -> usize {
+        self.cfg.concurrency
     }
 
     pub fn cfg(&self) -> &LlmConfig {
@@ -349,6 +363,11 @@ impl Llm {
             "Önce bir sağlayıcı ve model seçin"
         );
         self.require_credentials()?;
+        // Model bazlı eşzamanlılık: izin sayısı aşılmazsa bekle.
+        let _permit = tokio::select! {
+            permit = self.sem.acquire() => permit.context("llm kapatildi")?,
+            _ = cancel.cancelled() => bail!("iptal edildi"),
+        };
         let mut last_err = None;
         let attempts = self.cfg.max_attempts.clamp(1, 3);
         for attempt in 0..attempts {
@@ -383,6 +402,18 @@ impl Llm {
                     }
                     last_err = Some(e);
                 }
+            }
+        }
+        // Tekrarlayan başarısızlıkta güçlü modele yükselt (§10 escalation).
+        if !self.cfg.escalation_model.is_empty() && last_err.as_ref().is_some_and(is_retryable) {
+            let mut cfg = self.cfg.clone();
+            cfg.model = cfg.escalation_model.clone();
+            let escalated = Self::new(cfg)?;
+            let result = escalated
+                .chat_once(messages, tools, &mut on_delta, cancel)
+                .await;
+            if result.is_ok() {
+                return result;
             }
         }
         Err(last_err.unwrap_or_else(|| anyhow!("bilinmeyen hata")))
@@ -603,5 +634,55 @@ mod tests {
         assert!(is_retryable(&anyhow!("baglanti hatasi: x")));
         assert!(is_retryable(&anyhow!("sunucu hatasi: 500")));
         assert!(!is_retryable(&anyhow!("http 404: not found")));
+    }
+
+    #[test]
+    fn local_default_concurrency_is_one_and_remote_four() {
+        let local = Llm::new(LlmConfig {
+            base_url: "http://127.0.0.1:8080/v1".into(),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(local.concurrency(), 1);
+        let remote = Llm::new(LlmConfig {
+            base_url: "https://example.org/v1".into(),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(remote.concurrency(), 4);
+    }
+
+    #[tokio::test]
+    async fn semaphore_limits_concurrent_chats() {
+        let llm = Llm::new(LlmConfig {
+            base_url: "http://127.0.0.1:9/v1".into(),
+            concurrency: 1,
+            model: "m".into(),
+            timeout_s: 1,
+            ..Default::default()
+        })
+        .unwrap();
+        let cancel = CancellationToken::new();
+        // Port 9 kapalı: ilk istek bağlanma hatasıyla biterken ikincisi izne hazır olmalı.
+        let first = tokio::spawn({
+            let llm = llm.clone();
+            let cancel = cancel.clone();
+            async move {
+                llm.chat(&[Message::user("a")], None, |_| {}, &cancel)
+                    .await
+                    .is_err()
+            }
+        });
+        let second = tokio::spawn({
+            let llm = llm.clone();
+            let cancel = cancel.clone();
+            async move {
+                llm.chat(&[Message::user("b")], None, |_| {}, &cancel)
+                    .await
+                    .is_err()
+            }
+        });
+        assert!(first.await.unwrap());
+        assert!(second.await.unwrap());
     }
 }

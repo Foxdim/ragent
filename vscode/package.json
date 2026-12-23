@@ -2,7 +2,7 @@
   "name": "ragent",
   "displayName": "Ragent",
   "publisher": "foxdim",
-  "description": "Fox ile sohbet, yerel Bekko kod indeksleme ve anlamsal arama.",
+  "description": "Ragent ile sohbet, yerel Bekko kod indeksleme ve anlamsal arama.",
   "version": "0.1.0",
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
@@ -30,6 +30,7 @@
   },
   "contributes": {
     "commands": [
+      {"command":"ragent.sessions","title":"Ragent: Konuşmaları Aç"},
       {
         "command": "ragent.open",
         "title": "Ragent: Sohbeti Aç"
@@ -81,19 +82,19 @@
           "maximum": 65535,
           "default": 4321,
           "scope": "machine",
-          "description": "Fox arayüzünün yerel portu."
+          "description": "Ragent arayüzünün yerel portu."
         },
         "ragent.binary": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Kurulu Fox programının tam yolu. Boşsa ~/.ragent/bin kullanılır."
+          "description": "Kurulu Ragent programının tam yolu. Boşsa ~/.ragent/bin kullanılır."
         },
         "ragent.url": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Harici Fox arayüz URL'si (ör. http://127.0.0.1:4321). Boşsa yerel port kullanılır; bu ayar doluyken Fox yerel olarak başlatılmaz."
+          "description": "Harici Ragent arayüz URL'si (ör. http://127.0.0.1:4321). Boşsa yerel port kullanılır; bu ayar doluyken Ragent yerel olarak başlatılmaz."
         },
         "ragent.mode": {
           "type": "string",

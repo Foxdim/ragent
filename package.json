@@ -2,7 +2,9 @@
   "name": "ragent-runtime",
   "private": true,
   "version": "0.1.0",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": "^22.13.0 || >=23.4.0"
+  },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
     "playwright": "1.66.1",
@@ -10,10 +12,15 @@
     "web-tree-sitter": "0.25.10"
   },
   "devDependencies": {
-    "@vscode/vsce": "4.1.1"
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.96.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "5.9.3"
   },
   "overrides": {
-    "@vscode/vsce": { "minimatch": "11.0.22" }
+    "@vscode/vsce": {
+      "minimatch": "11.0.22"
+    }
   },
   "scripts": {
     "test:gui": "node --test tests/gui.mjs",

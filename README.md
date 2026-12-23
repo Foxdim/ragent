@@ -1,12 +1,12 @@
 # Ragent
 
-Ragent, bir proje klasöründe çalışan Rust tabanlı kodlama ajanıdır. `fox` komutuyla terminalden veya Türkçe web arayüzünden kullanılır. Kodu yerel olarak indeksleyebilir, bir değişikliği belirli bir role verebilir ya da işi planlama, uygulama ve test adımlarına bölebilirsiniz.
+Ragent, bir proje klasöründe çalışan Rust tabanlı kodlama ajanıdır. `ragent` komutuyla terminalden veya Türkçe web arayüzünden kullanılır. Kodu yerel olarak indeksleyebilir, bir değişikliği belirli bir role verebilir ya da işi planlama, uygulama ve test adımlarına bölebilirsiniz.
 
 Kod araması için sohbet modeli gerekmez. Sohbet ve ajan görevleri için OpenAI uyumlu Chat Completions veya Anthropic Messages API'si gerekir. Ragent kendi sohbet modeli sunucusunu kurmaz.
 
 ## Kurulum
 
-Git ve platformunuza uygun derleme araçlarını hazırlayın: Linux'ta bir C derleyicisi, macOS'te Xcode Command Line Tools, Windows'ta Visual Studio C++ Build Tools. Kurucu eksikse Rust ve Node.js'i indirir. İlk kurulum Chromium, npm paketleri ve Bekko modelini indirmek için internet kullanır. Node.js 24 önerilir; eski Node.js 22 sürümlerinde `node:sqlite` varsayılan olarak açık olmayabilir.
+Git ve platformunuza uygun derleme araçlarını hazırlayın: Linux'ta bir C derleyicisi, macOS'te Xcode Command Line Tools, Windows'ta Visual Studio C++ Build Tools. Kurucu eksikse Rust ve Node.js'i indirir. İlk kurulum Chromium, npm paketleri ve Bekko modelini indirmek için internet kullanır. `node:sqlite` için Node.js 22.13+ (22.x) veya 23.4+ gerekir; Node.js 24 önerilir. Yalnızca `ragent.vsix` üretmek için `npm ci --include=dev` ardından `npm run vsix` çalıştırın. Bu işlem Rust gerektirmez.
 
 ```sh
 git clone https://github.com/Foxdim/ragent.git
@@ -27,10 +27,10 @@ VS Code kullanmıyorsanız `--vscode` seçeneğini kaldırın. Linux'ta Chromium
 **Üzerinde çalışacağınız projenin klasörüne geçin.** Kurulum klasörü ile ajanın çalışma klasörü farklı olabilir.
 
 ```sh
-~/.ragent/bin/fox
+~/.ragent/bin/ragent
 ```
 
-Windows karşılığı: `& "$HOME\.ragent\bin\fox.exe"`. Tarayıcıdan [127.0.0.1:4321](http://127.0.0.1:4321) adresini açın. Başka bir port için `--port 4322` kullanın.
+Windows karşılığı: `& "$HOME\.ragent\bin\ragent.exe"`. Tarayıcıdan [127.0.0.1:4321](http://127.0.0.1:4321) adresini açın. Başka bir port için `--port 4322` kullanın.
 
 İlk deneme için sohbet alanına `/proje` yazın. Ardından `/index` ve `/search_code dosya izinleri` komutlarını deneyin. İndeksleme CPU'da çalışır; ilk tarama sonraki aramalardan daha uzun sürebilir.
 
@@ -39,15 +39,15 @@ Sohbet için **Model ekle** ekranında sağlayıcıyı seçin, API kök adresini
 ## Terminal
 
 ```sh
-~/.ragent/bin/fox --cli
-~/.ragent/bin/fox '/git'
-~/.ragent/bin/fox --mode ask 'Oturumlar nerede saklanıyor?'
-~/.ragent/bin/fox --mode code --role backend 'Sağlık kontrolü rotası ekle'
-~/.ragent/bin/fox --mode goal 'Sağlık kontrolünü uygula, test et ve belgele'
-~/.ragent/bin/fox --resume
+~/.ragent/bin/ragent --cli
+~/.ragent/bin/ragent '/git'
+~/.ragent/bin/ragent --mode ask 'Oturumlar nerede saklanıyor?'
+~/.ragent/bin/ragent --mode code --role backend 'Sağlık kontrolü rotası ekle'
+~/.ragent/bin/ragent --mode goal 'Sağlık kontrolünü uygula, test et ve belgele'
+~/.ragent/bin/ragent --resume
 ```
 
-`--resume` son terminal oturumunu, `--resume ID` belirli bir oturumu yükler. Etkileşimli terminalden `/exit` ile çıkılır. Mod belirtilmeyen standart sohbet `general` rolüyle kodlama yetkisine sahiptir. Sadece inceleme için her görevin başında `/ask` kullanın.
+`--resume` bu projedeki son konuşmayı, `--resume ID` belirli bir konuşmayı yükler. Etkileşimli terminalden `/exit` ile çıkılır. Mod belirtilmeyen standart sohbette görev metnine göre bir uzman seçilir. Sadece inceleme için her görevin başında `/ask` kullanın.
 
 ### Komutlar
 
@@ -66,20 +66,20 @@ Mod komutları yeni görev oturumu başlatır; sonraki mesajların modunu kalıc
 
 ## Ajanlar
 
-`manager` kod yazmaz veya kabuk komutu çalıştırmaz. `ask_agent` ile salt okunur görüş alabilir. Kod modunda `delegate_task` ile uygulama görevi verebilir ve `write_shared` ile ortak belgeleri düzenleyebilir. Alt roller `planner`, `backend`, `frontend`, `general`, `tester` ve `docs` olarak tanımlıdır. Devir zinciri en fazla iki adım sürer; aynı zincirde bir role geri dönüş engellenir.
+`manager` kaynak kodunu okuyamaz, yazamaz veya kabuk komutu çalıştıramaz. Diğer yerleşik roller `planner`, `architect`, `researcher`, `backend`, `frontend`, `database`, `devops`, `tester`, `reviewer`, `security`, `docs` ve `general` rolleridir. Devir zinciri en fazla iki adım sürer; aynı zincirde bir role geri dönüş engellenir. **Rol ve model ayarları** ekranında **Yeni rol** ile özel bir rol oluşturup kaydedin. **Bu rolü çalıştır** seçeneği `/code rol-adı` komutunu sohbet alanına ekler.
 
 Goal akışı şu şekilde çalışır:
 
-1. Planner bir API sözleşmesi ve en fazla üç bağımsız uygulama görevi içeren JSON planı üretir. Geçersiz plan çalıştırılmaz.
-2. Backend, Frontend ve General yalnızca planda atanmışsa çalışır. Görevler aynı çalışma klasörünü kullanır; otomatik olarak ayrı Git worktree'leri oluşturulmaz. Yerel model istekleri süreç içinde sırayla çalışır.
-3. Tester'ın son `run` komutu sıfır koduyla çıkmalı ve raporun ilk satırı `PASS` olmalıdır. Başarısız rapor uygulama ajanlarına geri gönderilir. En fazla üç uygulama/test turu yapılır.
+1. Planner en fazla 32 görev içeren bir JSON planı üretir. Eksik veya döngüsel bağımlılıklar reddedilir. Çok görevli planlarda Architect mimari öneri hazırlar.
+2. Bağımlılığı tamamlanan en fazla üç görev aynı anda çalışır. İlk commit'i olan Git depolarında yazan görevler ayrı worktree kullanır. Core, dosya kapsamını kontrol edip yamayı çalışma dizinine uygular; commit oluşturmaz. Aynı dosyaya yazan görevler veya Git dışındaki yazma işlemleri sırayla çalışır. Çakışma halinde Goal iki, Code bir ek düzeltme dener.
+3. Tester'ın son `run` komutu sıfır koduyla çıkmalı ve raporun ilk satırı `PASS` olmalıdır. Birden fazla görev veya dosya için Reviewer, riskli değişikliklerde Security de inceleme yapar. Başarısız rapor uygulama ajanlarına geri gönderilir. En fazla üç uygulama/test turu yapılır.
 4. Başarıdan sonra Docs rapor hazırlar. Rol çıktıları ve ortak özet `.ragent` altında tutulur.
 
 Bu kontrol, modelin doğru testleri seçtiğini garanti etmez. Birleştirmeden önce değişiklikleri ve çalıştırılan komutları inceleyin.
 
 ## Yapılandırma
 
-Kullanıcı ayarları `~/.ragent/config.toml` dosyasındadır. Örnek: [config.toml](config.toml). Farklı bir dosya için `--config YOL` kullanın. Sağlayıcı, adres ve model için `FOX_PROVIDER`, `FOX_BASE_URL`, `FOX_MODEL`; anahtar için `FOX_API_KEY` kullanılabilir. Resmî sağlayıcı adreslerinde `OPENAI_API_KEY` veya `ANTHROPIC_API_KEY` da desteklenir. Anahtarları depoya koymayın.
+Kullanıcı ayarları `~/.ragent/config.toml` dosyasındadır. Örnek: [config.toml](config.toml). Farklı bir dosya için `--config YOL` kullanın. Sağlayıcı, adres ve model için `RAGENT_PROVIDER`, `RAGENT_BASE_URL`, `RAGENT_MODEL`; anahtar için `RAGENT_API_KEY` kullanılabilir. Resmî sağlayıcı adreslerinde `OPENAI_API_KEY` veya `ANTHROPIC_API_KEY` da desteklenir. Anahtarları depoya koymayın.
 
 İlk çalıştırmada proje kökünde `.ragent/config.json` oluşturulur. Örnek ayarlar:
 
@@ -100,7 +100,7 @@ Roller `provider`, `base_url`, `model` ve `fallback_model` ayarlarını destekle
 
 | Konum | İçerik |
 | --- | --- |
-| `.agent/sessions/` | Çalışma klasöründeki JSONL sohbet geçmişi |
+| `~/.ragent/ragent.db` | Projeye göre ayrılan konuşmalar, görevler ve onaylar. Eski `.agent/sessions/` kayıtları içe aktarılır. |
 | `.ragent/PROJECT.md`, `.ragent/CHANGE.md`, `.ragent/contracts.md` | Ortak proje bilgisi, rapor ve sözleşmeler |
 | `.ragent/agents/<rol>/` | Role ait `PROJECT.md` ve `CHANGE.md` |
 | `.ragent/index.db` | Kaynak kod parçaları, FTS5 indeksi ve 384 boyutlu vektörler |
@@ -110,9 +110,9 @@ Git worktree'leri ana deponun `.ragent` dizinini paylaşır. Arama, çağrıldı
 
 ## Uzak Erişim
 
-Varsayılan dinleme adresi `127.0.0.1` ve port `4321`'dir. Yerel erişimde de parola istemek için `FOX_GUI_PASSWORD` tanımlayın. `--host` ile yerel olmayan bir IP seçildiğinde parola verilmemişse `~/.ragent/gui-password` dosyasında bir parola oluşturulur ve sonraki açılışlarda yeniden kullanılır.
+Varsayılan dinleme adresi `127.0.0.1` ve port `4321`'dir. Yerel erişimde de giriş zorunludur. `RAGENT_GUI_PASSWORD` tanımlayın veya ilk açılışta yerel kurulum ekranından parola belirleyin. Diskte yalnızca Argon2 özeti `~/.ragent/gui-password` dosyasına yazılır. `RAGENT_PROJECTS` ile ek proje klasörlerini Linux/macOS'te `:`, Windows'ta `;` ile ayırarak tanımlayın.
 
-Fox doğrudan TLS sağlamaz. **HTTP portunu internete açmayın.** Uzak erişim için güvenli tünel veya ağ erişimi sınırlandırılmış bir HTTPS ters vekili kullanın. Vekil, WebSocket yükseltmesini desteklemeli ve `X-Forwarded-Proto: https` ayarlamalıdır. Oturum çerezi sekiz saat geçerlidir; `HttpOnly` ve `SameSite=Strict` kullanır. API isteklerinde parola Bearer başlığıyla da iletilebilir. Parolayı URL'ye eklemeyin.
+Ragent doğrudan TLS sağlamaz. **HTTP portunu internete açmayın.** Uzak erişim için güvenli tünel veya WebSocket destekli, ağ erişimi sınırlandırılmış bir HTTPS ters vekili kullanın. Dış adresi `RAGENT_GUI_ORIGIN=https://agent.example.org` biçiminde tanımlayın. `X-Forwarded-Proto` tek başına yeterli değildir. Oturum çerezi sekiz saat geçerlidir; `HttpOnly` ve `SameSite=Strict` kullanır. API isteklerinde parola Bearer başlığıyla da iletilebilir. Parolayı URL'ye eklemeyin.
 
 Güvenmediğiniz bir depoda ajan çalıştırmayın. Proje ayarlarını ve rol sağlayıcılarını inceleyin. Modelin okuduğu dosyalar ve araç çıktıları seçilen API'ye gönderilebilir. Oturumlar, raporlar ve indeks hassas içerik barındırabilir.
 
@@ -120,7 +120,7 @@ Güvenmediğiniz bir depoda ajan çalıştırmayın. Proje ayarlarını ve rol s
 
 `--vscode` ile kurulumdan sonra depo klasöründe `code --install-extension ragent.vsix` çalıştırın. Güvenilen bir proje açın ve komut paletinde `Ragent:` arayın. Sohbet, tarayıcı, mod seçimi, indeks ve iki arama komutu kullanılabilir.
 
-`ragent.binary` yerel çalıştırılabilir dosyayı, `ragent.port` portu, `ragent.url` harici GUI adresini belirler. Harici URL yalnızca arayüzü açmak içindir; terminal görevleri ve indeksleme eklentinin çalıştığı makinede `fox` kullanır. Parolalı sunucuda **Ragent: Arayüz Token'ı** ile parolayı VS Code SecretStorage'a kaydedin. Tarayıcı oturumu ayrıca giriş gerektirir.
+`ragent.binary` yerel çalıştırılabilir dosyayı, `ragent.port` portu, `ragent.url` harici GUI adresini belirler. **Ragent: Arayüz Token'ı** ile parolayı VS Code SecretStorage'a kaydedin. **Ragent: Konuşmaları Aç** aynı sunucudaki proje geçmişini listeler ve seçilen konuşmayı editörde açar. Terminal görevleri ve indeksleme eklentinin çalıştığı makinede `ragent` kullanır. Tarayıcı oturumu ayrıca giriş gerektirir.
 
 ## Geliştirme
 

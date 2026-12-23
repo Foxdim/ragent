@@ -98,6 +98,9 @@ function openDb(root) {
   const dir = path.join(root, '.ragent');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const dbPath = path.join(dir, 'index.db');
+  for (const file of [dir, dbPath, dbPath+'-wal', dbPath+'-shm', dbPath+'-journal']) {
+    if (fs.lstatSync(file, {throwIfNoEntry:false})?.isSymbolicLink()) throw Error('Geçersiz indeks yolu');
+  }
   let db;
   try {
     db = new DatabaseSync(dbPath);
@@ -110,6 +113,7 @@ function openDb(root) {
     db = new DatabaseSync(dbPath);
   }
   db.exec(`
+    PRAGMA busy_timeout = 10000;
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     CREATE TABLE IF NOT EXISTS files (
@@ -323,7 +327,7 @@ async function buildIndex(extractor, files) {
   const { ws, root } = workspaceDir();
   const db = openDb(root);
   const next = new Set();
-  let indexed = 0, reused = 0, skipped = 0, deleted = 0, truncated = false;
+  let indexed = 0, reused = 0, skipped = 0, deleted = 0, truncated = files.length > MAX_FILES;
   let chunks = 0, astFiles = 0;
 
   const seen = new Set();
@@ -347,7 +351,7 @@ async function buildIndex(extractor, files) {
     if (text.length > MAX_FILE_CHARS || BINARY_RE.test(text)) { skipped++; continue; }
     next.add(rel);
     const ast = Boolean(tsParser?._languages?.[path.extname(rel).toLowerCase()]);
-    const hash = sha1((ast ? 'ast:' : 'lines:') + text);
+    const hash = sha1(`${MODEL_ID}:${REVISION}:${DIM}:${ast ? 'ast:' : 'lines:'}` + text);
     if (dbFileHash(db, rel) === hash) {
       const row = db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE file_path = ?').get(rel);
       chunks += Number(row.n);
@@ -357,8 +361,8 @@ async function buildIndex(extractor, files) {
     const parsed = tsChunk(rel, text);
     if (parsed) astFiles++;
     const fileChunks = parsed ?? chunkText(text);
-    if (!fileChunks.length) continue;
-    if (chunks + fileChunks.length > MAX_TOTAL_CHUNKS) { truncated = true; continue; }
+    if (!fileChunks.length) { next.delete(rel); continue; }
+    if (chunks + fileChunks.length > MAX_TOTAL_CHUNKS) { next.delete(rel); truncated = true; continue; }
     const vecs = await embed(extractor, fileChunks.map((c) => c.text));
     dbInsert(db, rel, hash, st, fileChunks, vecs);
     chunks += fileChunks.length;
@@ -398,7 +402,7 @@ async function cmdSetup() {
 async function indexInput() {
   const input = JSON.parse(await readStdin());
   if (Number.isInteger(input.batch)) batchSize = Math.max(1, Math.min(32, input.batch));
-  if (Number.isInteger(input.topK)) topK = Math.max(1, Math.min(50, input.topK));
+  if (Number.isInteger(input.topK)) topK = Math.max(1, Math.min(10, input.topK));
   if (input.root) sharedRoot = fs.realpathSync(input.root);
   return input;
 }

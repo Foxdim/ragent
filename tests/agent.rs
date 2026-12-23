@@ -1,5 +1,5 @@
 use axum::{routing::post, Json, Router};
-use fox::{agent::Agent, config::Config, session::Session, ui::Ui};
+use ragent::{agent::Agent, config::Config, session::Session, ui::Ui};
 use serde_json::{json, Value};
 use tokio_util::sync::CancellationToken;
 
@@ -11,7 +11,7 @@ async fn tool_turn_keeps_context_and_respects_denial() -> anyhow::Result<()> {
     cfg.llm.base_url = format!("http://{}/v1", listener.local_addr()?);
     cfg.permissions.write = "deny".into();
     cfg.cwd = std::env::temp_dir().join(format!(
-        "fox-turn-{}-{}",
+        "ragent-turn-{}-{}",
         std::process::id(),
         listener.local_addr()?.port()
     ));
@@ -31,6 +31,11 @@ async fn tool_turn_keeps_context_and_respects_denial() -> anyhow::Result<()> {
         Json(json!({"choices":[{"message":answer}]}))
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    std::fs::create_dir_all(&cfg.cwd)?;
+    cfg.ragent_root = cfg.cwd.clone();
+    let home = tempfile::tempdir()?;
+    std::env::set_var("HOME", home.path());
+    std::env::set_var("USERPROFILE", home.path());
     let session = Session::new(&cfg.cwd)?;
     let mut agent = Agent::new(cfg.clone(), session)?;
     let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
@@ -51,10 +56,8 @@ async fn tool_turn_keeps_context_and_respects_denial() -> anyhow::Result<()> {
     );
     assert!(!cfg.cwd.join("example.txt").exists());
     assert!(Session::load(&cfg.cwd, "../outside").is_err());
-    std::fs::remove_file(saved.path)?;
-    std::fs::remove_dir(cfg.cwd.join(".agent/sessions"))?;
-    std::fs::remove_file(cfg.cwd.join(".agent/.gitignore"))?;
-    std::fs::remove_dir(cfg.cwd.join(".agent"))?;
+    assert!(home.path().join(".ragent/ragent.db").is_file());
+    assert!(Session::load(home.path(), &agent.session.id).is_err());
     std::fs::remove_dir(cfg.cwd)?;
     Ok(())
 }

@@ -1,11 +1,11 @@
 [gui]
-port = 4321                     # FOX_PORT veya --port
+port = 4321                     # RAGENT_PORT veya --port
 
 [llm]
 provider    = "openai"           # openai | anthropic
 base_url    = ""                 # OpenAI-compatible API root, including /v1
-model       = ""                 # Select in the GUI or use FOX_MODEL
-# Use FOX_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY. Never commit keys.
+model       = ""                 # Select in the GUI or use RAGENT_MODEL
+# Use RAGENT_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY. Never commit keys.
 temperature = 0.2
 max_tokens  = 2048
 ctx_size    = 32768              # compaction esigi icin

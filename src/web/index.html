@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Fox | Yerel kodlama ajanı</title>
+    <title>Ragent | Yerel kodlama ajanı</title>
     <link rel="icon" href="data:," />
     <script>
       const scheme = matchMedia("(prefers-color-scheme: dark)");
       function theme() {
         let saved;
         try {
-          saved = localStorage.getItem("foxTheme");
+          saved = localStorage.getItem("ragentTheme");
         } catch {}
         document.documentElement.dataset.theme = ["light", "dark"].includes(saved)
           ? saved
@@ -222,12 +222,11 @@
         text-align: center;
       }
       #mascot {
-        width: 152px;
+        width: 128px;
         height: auto;
         stroke: none;
         display: block;
         margin: 0 auto;
-        shape-rendering: crispEdges;
       }
       h1 {
         font-size: clamp(28px, 4vw, 40px);
@@ -488,6 +487,176 @@
         max-height: 45dvh;
         overflow: auto;
       }
+      #project {
+        margin-left: 10px;
+        max-width: 24vw;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+        color: inherit;
+        font: 13px ui-monospace, Consolas, monospace;
+        padding: 6px 8px;
+      }
+      #usage {
+        color: inherit;
+        font-size: 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        min-height: 30px;
+        padding: 0 10px;
+        gap: 6px;
+      }
+      #usage:hover {
+        border-color: var(--muted);
+      }
+      #usage svg {
+        width: 14px;
+        height: 14px;
+        color: var(--muted);
+      }
+      #usageText {
+        font-family: ui-monospace, Consolas, monospace;
+        white-space: nowrap;
+      }
+      dialog.wide {
+        width: min(620px, 94vw);
+      }
+      dialog textarea {
+        color: inherit;
+        font: inherit;
+        width: 100%;
+        border-radius: 8px;
+        padding: 10px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        margin-top: 6px;
+        resize: vertical;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 14px;
+      }
+      .task {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin-top: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .task .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .task .role {
+        font: 12px ui-monospace, Consolas, monospace;
+        background: var(--shade);
+        border-radius: 99px;
+        padding: 2px 9px;
+        flex: none;
+      }
+      .task .titleText {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .task .st {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+      }
+      .task .deps {
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 10px;
+      }
+      .task .dep.done {
+        color: var(--ok);
+      }
+      .dot.ok {
+        background: var(--ok);
+      }
+      .dot.warn {
+        background: var(--warn);
+      }
+      .dot.live {
+        background: var(--brand);
+      }
+      #indexTree {
+        font: 12.5px/1.7 ui-monospace, Consolas, monospace;
+        white-space: pre;
+        overflow: auto;
+        max-height: 30dvh;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 12px;
+        margin: 10px 0 0;
+      }
+      .diff {
+        font: 12.5px/1.6 ui-monospace, Consolas, monospace;
+        white-space: pre;
+        overflow: auto;
+        max-height: 55dvh;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 12px;
+        margin: 10px 0 0;
+      }
+      .diff .add {
+        color: var(--ok);
+      }
+      .diff .del {
+        color: var(--warn);
+      }
+      .diff .hunk {
+        color: var(--muted);
+      }
+      .diff .meta {
+        font-weight: 650;
+      }
+      .row .check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--muted);
+        margin: 14px 0 0;
+      }
+      .row .check input {
+        width: auto;
+        margin: 0;
+      }
+      @media (max-width: 700px) {
+        header {
+          flex-wrap: wrap;
+        }
+        #usageText {
+          max-width: 32vw;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        #project {
+          max-width: 34vw;
+        }
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+        dialog.wide {
+          width: 96vw;
+          padding: 16px;
+        }
+      }
       @media (max-width: 640px) {
         header {
           padding: 12px 10px;
@@ -598,25 +767,53 @@
         <symbol id="folderIcon" viewBox="0 0 24 24">
           <path d="M2.5 18V6a2 2 0 0 1 2-2h5l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z" />
         </symbol>
+        <symbol id="rmark" viewBox="0 0 36 36">
+          <path fill="#f85c21" d="M6 1h24a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z" />
+          <path
+            fill="#fff1ce"
+            fill-rule="evenodd"
+            d="M9 6h11a7.5 7.5 0 0 1 3.9 13.9L28.5 30h-7.6l-4-8.4h-2.4V30H9Zm5.5 4.6v5.6h4.6a2.8 2.8 0 0 0 0-5.6Z"
+          />
+        </symbol>
       </defs>
     </svg>
     <header>
       <div class="group">
         <button id="brand" title="Yeni sohbet">
-          <svg viewBox="0 0 36 36">
-            <path fill="#f85c21" d="M1 3 13 10H23L35 3 32 22 18 33 4 22Z" />
-            <path fill="#bc380e" d="M1 3 10 15 4 22ZM35 3 26 15 32 22Z" />
-            <path fill="#fff2db" d="m4 22 9 1 5 6 5-6 9-1-14 11Z" />
-            <path fill="#26231f" d="m14 28 4 5 4-5Z" /></svg
-          >fox
+          <svg viewBox="0 0 36 36"><use href="#rmark" /></svg
+          >ragent
         </button>
         <div id="space">
-          <svg><use href="#folderIcon" /></svg><span id="folder"></span>
+          <svg><use href="#folderIcon" /></svg><span id="folder"></span
+          ><select id="project" aria-label="Proje seç" hidden></select>
         </div>
       </div>
       <div class="group">
         <button id="status" title="Model bağlantısı">
           <i class="dot"></i><span id="statusText">Kontrol ediliyor</span>
+        </button>
+        <button id="tasksBtn" class="icon" title="Görev grafiği" aria-label="Görev grafiği">
+          <svg viewBox="0 0 24 24">
+            <circle cx="5" cy="6" r="2.5" /><circle cx="19" cy="6" r="2.5" /><circle cx="12" cy="18" r="2.5" />
+            <path d="m6.3 8.2 4.3 7.6m7.1-7.6-4.3 7.6" />
+          </svg>
+        </button>
+        <button id="rolesBtn" class="icon" title="Rol ve model ayarları" aria-label="Rol ve model ayarları">
+          <svg viewBox="0 0 24 24">
+            <circle cx="9" cy="8" r="3.5" />
+            <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.4a6.5 6.5 0 0 1 3 5.6" />
+          </svg>
+        </button>
+        <button id="indexBtn" class="icon" title="İndeks yönetimi" aria-label="İndeks yönetimi">
+          <svg viewBox="0 0 24 24">
+            <ellipse cx="12" cy="5" rx="8" ry="3" />
+            <path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0" />
+          </svg>
+        </button>
+        <button id="diffBtn" class="icon" title="Değişiklikleri göster" aria-label="Değişiklikleri göster">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 3v13M2.5 6.5h7M18 21V8m-3.5 9.5h7" />
+          </svg>
         </button>
         <button id="new" hidden class="icon" title="Yeni sohbet" aria-label="Yeni sohbet">
           <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
@@ -637,43 +834,17 @@
       <section id="log" aria-label="Sohbet" aria-live="polite"></section>
       <div id="desk">
         <div id="welcome">
-          <svg id="mascot" viewBox="0 0 52 34" aria-hidden="true">
-            <path fill="var(--line)" d="M5 31h39v1H5zM10 32h29v1H10z" />
-            <path
-              fill="#ffb037"
-              d="M4 8h1v2h2v1H5v2H4v-2H2v-1h2zM39 3h1v2h2v1h-2v2h-1V6h-2V5h2zM33 9h1v1h-1zM8 4h1v1H8z"
-            />
-            <path fill="#562915" d="M25 26h5v-4h4v-4h3v-3h5v-2h3v-3h3v3h2v10h-2v3h-3v3h-4v2H25z" />
-            <path fill="#f46a24" d="M26 27h5v-4h4v-4h3v-3h5v-2h3v-2h1v2h2v8h-2v3h-3v3h-4v2H26z" />
-            <path fill="#c64414" d="M30 29h7v-2h5v-2h4v-3h2v2h-2v2h-2v2h-4v2H30z" />
-            <path fill="#fff1ce" d="M39 16h4v-2h3v-2h1v2h2v8h-2v2h-2v-3h-2v-2h-2v1h-2z" />
-            <path fill="#562915" d="M14 18h16v3h2v5h2v5H11v-4h2v-6h1z" />
-            <path fill="#ed5817" d="M15 19h14v3h2v5h2v3H12v-2h2v-6h1z" />
-            <path fill="#ffe9c2" d="M15 19h10v6h-2v3h-6v-3h-2zM12 28h4v2h-4zM21 28h3v2h-3z" />
-            <path fill="#562915" d="M17 26h1v5h-1zM24 26h1v5h-1zM27 28h3v1h-3z" />
-            <path
-              fill="#562915"
-              d="M8 2h4v2h2v2h3v2h6V6h3V4h2V2h4v11h2v3h2v2h-2v2h-4v2h-5v2H15v-2h-5v-2H6v-2H4v-2h2v-3h2z"
-            />
-            <path
-              fill="#ff7426"
-              d="M9 3h2v2h3v2h2v2h8V7h2V5h3V3h2v11h2v3h2v1h-2v1h-4v2h-5v2h-8v-2h-5v-2H7v-1H5v-1h2v-3h2z"
-            />
-            <path fill="#a13716" d="M10 6h1v2h2v2h-2v2h-1zM30 6h-1v2h-2v2h2v2h1z" />
-            <path fill="#fff0cf" d="M7 16h5v1h3v2h3v-2h4v2h3v-2h3v-1h5v3h-4v2h-5v2h-8v-2h-5v-2H7z" />
-            <path fill="#30221e" d="M13 13h2v4h-2zM25 13h2v4h-2zM18 18h4v2h-1v1h-2v-1h-1z" />
-            <path fill="#ffad4b" d="M16 10h6v1h-6zM14 11h2v1h-2z" />
-          </svg>
+          <svg id="mascot" viewBox="0 0 36 36" aria-hidden="true"><use href="#rmark" /></svg>
           <h1>Bugün ne geliştirelim?</h1>
         </div>
-        <div id="progress" role="status" hidden>Fox çalışıyor…</div>
+        <div id="progress" role="status" hidden>Ragent çalışıyor…</div>
         <form id="composer">
           <textarea
             id="prompt"
             rows="2"
             maxlength="14000"
             aria-label="Görev"
-            placeholder="Fox’a bir görev ver…"
+            placeholder="Ragent’a bir görev ver…"
           ></textarea>
           <div class="row">
             <div class="group">
@@ -731,6 +902,10 @@
     </main>
     <footer>
       <div id="agent" class="group"><i class="dot"></i><span>Bağlanıyor</span></div>
+      <button id="usage" title="Token ve maliyet sayacı">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        <span id="usageText">0 token · $0.0000</span>
+      </button>
       <code id="address"></code>
     </footer>
     <dialog id="tools" aria-labelledby="toolsTitle">
@@ -825,6 +1000,103 @@
         ><button class="primary" id="allow">Bir kez izin ver</button>
       </div>
     </dialog>
+    <dialog id="tasksDlg" class="wide" aria-labelledby="tasksTitle">
+      <div class="title">
+        <h2 id="tasksTitle">Görev grafiği</h2>
+        <button class="icon" aria-label="Kapat" data-close>
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <p>Görevler Goal modunda canlı akar; durumlar ve bağımlılıklar Core'dan gelir.</p>
+      <div id="taskList" aria-live="polite"></div>
+    </dialog>
+    <dialog id="costDlg" aria-labelledby="costTitle">
+      <div class="title">
+        <h2 id="costTitle">Maliyet sayacı</h2>
+        <button class="icon" aria-label="Kapat" data-close>
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <p>Sayaç bu tarayıcıda tutulur. Fiyatları kendi sözleşmenize göre girin.</p>
+      <div class="grid2">
+        <label>Girdi · $ / 1M token<input id="inPrice" type="number" min="0" step="0.0001" /></label>
+        <label>Çıktı · $ / 1M token<input id="outPrice" type="number" min="0" step="0.0001" /></label>
+      </div>
+      <p id="costSummary" role="status"></p>
+      <div class="row">
+        <button id="costReset">Sayacı sıfırla</button>
+        <button class="primary" id="costSave">Fiyatları kaydet</button>
+      </div>
+    </dialog>
+    <dialog id="rolesDlg" class="wide" aria-labelledby="rolesTitle">
+      <div class="title">
+        <h2 id="rolesTitle">Rol ve model ayarları</h2>
+        <button class="icon" aria-label="Kapat" data-close>
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <label>Rol<select id="roleList"></select></label>
+      <div class="grid2">
+        <label>Rol kimliği<input id="roleName" maxlength="32" placeholder="ornek-rol" autocomplete="off" /></label>
+        <label>Model<input id="roleModel" maxlength="256" autocomplete="off" /></label>
+        <label
+          >Sağlayıcı<select id="roleProvider">
+            <option value="">Sohbet sağlayıcısı</option>
+            <option value="openai">OpenAI uyumlu</option>
+            <option value="anthropic">Anthropic</option>
+          </select></label
+        >
+        <label>API adresi<input id="roleBaseUrl" type="url" maxlength="500" autocomplete="off" /></label>
+        <label>Yedek model<input id="roleFallback" maxlength="256" autocomplete="off" /></label>
+        <label>Eşzamanlılık<input id="roleConcurrency" type="number" min="1" max="32" step="1" /></label>
+      </div>
+      <label>Prompt<textarea id="rolePrompt" rows="5" maxlength="20000"></textarea></label>
+      <label>Araçlar (virgülle)<input id="roleTools" maxlength="2000" autocomplete="off" /></label>
+      <label>Yazma kapsamı (virgülle)<input id="roleFiles" maxlength="2000" autocomplete="off" /></label>
+      <label>Maksimum token<input id="roleMaxTokens" type="number" min="256" max="1000000" step="1" /></label>
+      <p id="rolesHint" role="status"></p>
+      <div class="row">
+        <button id="roleNew">Yeni rol</button>
+        <button id="roleDelete">Sil</button>
+        <button id="roleRun">Bu rolü çalıştır</button>
+        <button class="primary" id="rolesSave">Kaydet</button>
+      </div>
+    </dialog>
+    <dialog id="indexDlg" class="wide" aria-labelledby="indexTitle">
+      <div class="title">
+        <h2 id="indexTitle">İndeks yönetimi</h2>
+        <button class="icon" aria-label="Kapat" data-close>
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <label>İndekslenecek klasörler<textarea id="indexPaths" rows="3" placeholder="src"></textarea></label>
+      <label>Hariç tutma desenleri (virgülle)<input id="indexExclude" maxlength="2000" autocomplete="off" /></label>
+      <p>
+        Varsayılan olarak <code>.gitignore</code>, <code>.ragent</code>, <code>.env</code>,
+        <code>node_modules</code>, <code>target</code>, <code>vendor</code> ve ikili dosyalar hariçtir.
+      </p>
+      <div class="row">
+        <button id="indexPreview">Önizleme</button>
+        <button id="indexBuild">İndeksle</button>
+        <button id="indexStatus">Durum</button>
+      </div>
+      <pre id="indexResult" hidden></pre>
+      <div id="indexTree" hidden></div>
+      <div class="row">
+        <label class="check"><input id="indexConfirm" type="checkbox" />İndeksi kalıcı olarak sil</label>
+        <button id="indexDelete" disabled>Sil</button>
+      </div>
+      <p id="indexHint" role="status"></p>
+    </dialog>
+    <dialog id="diffDlg" class="wide" aria-labelledby="diffTitle">
+      <div class="title">
+        <h2 id="diffTitle">Çalışma ağacı değişiklikleri</h2>
+        <button class="icon" aria-label="Kapat" data-close>
+          <svg><use href="#cross" /></svg>
+        </button>
+      </div>
+      <div id="diffText" class="diff" role="status">Yükleniyor…</div>
+    </dialog>
     <script>
       const $ = (id) => document.getElementById(id);
       const main = document.querySelector("main");
@@ -839,7 +1111,7 @@
         const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
         document.documentElement.dataset.theme = next;
         try {
-          localStorage.setItem("foxTheme", next);
+          localStorage.setItem("ragentTheme", next);
         } catch {}
       };
       document
@@ -863,7 +1135,7 @@
       }
       function persist() {
         try {
-          localStorage.setItem("foxModels", JSON.stringify(profiles));
+          localStorage.setItem("ragentModels", JSON.stringify(profiles));
         } catch {}
         showSelection(profiles[0] || defaults);
       }
@@ -875,7 +1147,7 @@
           $("folder").textContent = data.workspace;
           defaults = { provider: data.provider, endpoint: data.endpoint, model: data.model };
           try {
-            profiles = JSON.parse(localStorage.getItem("foxModels") || "[]")
+            profiles = JSON.parse(localStorage.getItem("ragentModels") || "[]")
               .filter(
                 (p) =>
                   p &&
@@ -894,7 +1166,7 @@
           $("access").querySelector("span").textContent =
             data.write === data.exec ? labels[data.write] || labels.ask : "İzinler";
         } catch {
-          $("hint").textContent = $("statusText").textContent = "Fox’a ulaşılamadı";
+          $("hint").textContent = $("statusText").textContent = "Ragent’a ulaşılamadı";
         }
       }
       function editProfile(profile) {
@@ -1006,7 +1278,7 @@
         $("send").hidden = value;
         $("stop").hidden = !value;
         $("progress").hidden = !value;
-        for (const id of ["new", "history", "brand", "model", "status", "commands"]) $(id).disabled = value;
+        for (const id of ["new", "history", "brand", "model", "status", "commands", "project"]) $(id).disabled = value;
         if (!value) {
           $("approval").close();
           reply = null;
@@ -1017,7 +1289,9 @@
           socket.onclose = socket.onmessage = null;
           socket.close();
         }
-        socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/chat`);
+        socket = new WebSocket(
+          `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${scoped("/api/chat")}`,
+        );
         socket.onopen = () => {
           $("agent").className = "group online";
           $("agent").lastElementChild.textContent = "Ajan hazır";
@@ -1046,7 +1320,14 @@
             reply ??= message("assistant", "");
             reply.append(data.delta);
           }
-          if (data.ask) {
+          if (data.usage) {
+            usage.input += Number(data.usage.input) || 0;
+            usage.output += Number(data.usage.output) || 0;
+            renderUsage();
+          }
+          if (data.task && data.task.id) upsertTask(data.task);
+          if (data.ask?.busy) message("tool", `${data.ask.role}: salt-okunur kopya yanıtlıyor`);
+          if (typeof data.ask === "string") {
             document.querySelector("dialog[open]")?.close();
             $("args").textContent = data.ask + "\n" + JSON.stringify(data.args, null, 2);
             $("approval").showModal();
@@ -1065,6 +1346,8 @@
       function reset(resume) {
         $("sessions").close();
         $("log").replaceChildren();
+        tasks.clear();
+        renderTasks();
         $("new").hidden = !resume;
         main.classList.toggle("chat", !!resume);
         field.value = "";
@@ -1076,7 +1359,7 @@
         $("past").textContent = "Yükleniyor…";
         $("sessions").showModal();
         try {
-          const response = await fetch("/api/sessions");
+          const response = await fetch(scoped("/api/sessions"));
           if (!response.ok) throw Error();
           const list = await response.json();
           $("past").textContent = list.length ? "" : "Henüz kayıtlı sohbet yok.";
@@ -1087,7 +1370,7 @@
             $("past").append(button);
           }
         } catch {
-          $("past").textContent = "Geçmiş yüklenemedi. Fox bağlantısını kontrol et.";
+          $("past").textContent = "Geçmiş yüklenemedi. Ragent bağlantısını kontrol et.";
         }
       };
       function approve(allow) {
@@ -1104,7 +1387,8 @@
           status();
           return;
         }
-        if (!selection?.model && !/^\/(proje|dosyalar|git|index|search|search_code|browser)(\s|$)/.test(prompt)) {
+        const role = prompt.match(/^\/code\s+(\S+)/)?.[1];
+        if (!selection?.model && !settings?.roles?.[role]?.model && !/^\/(proje|dosyalar|git|index|search|search_code|browser)(\s|$)/.test(prompt)) {
           $("model").click();
           return;
         }
@@ -1144,8 +1428,403 @@
         field.style.height = "auto";
         field.style.height = field.scrollHeight + "px";
       };
-      connect();
+      // ---- Proje seçimi ----
+      let project = null;
+      const scoped = (path) =>
+        project ? `${path}${path.includes("?") ? "&" : "?"}project=${encodeURIComponent(project)}` : path;
+      async function loadProjects() {
+        let list = [];
+        try {
+          const response = await fetch("/api/projects");
+          if (response.ok) {
+            const data = await response.json();
+            list = Array.isArray(data.projects) ? data.projects.filter((p) => typeof p === "string") : [];
+          }
+        } catch {}
+        if (!list.length) return;
+        let saved;
+        try {
+          saved = localStorage.getItem("ragentProject");
+        } catch {}
+        project = list.includes(saved) ? saved : list[0];
+        $("project").replaceChildren(...list.map((name) => new Option(name, name)));
+        $("project").value = project;
+        $("project").hidden = false;
+      }
+      $("project").onchange = () => {
+        project = $("project").value || null;
+        try {
+          localStorage.setItem("ragentProject", project || "");
+        } catch {}
+        reset();
+        loadSettings();
+      };
+      // ---- Token ve maliyet sayacı ----
+      const usage = { input: 0, output: 0 };
+      function pricing() {
+        try {
+          const saved = JSON.parse(localStorage.getItem("ragentPricing"));
+          return { in: Number(saved?.in) || 0, out: Number(saved?.out) || 0 };
+        } catch {
+          return { in: 0, out: 0 };
+        }
+      }
+      const fmtTokens = (n) =>
+        n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(n);
+      function renderUsage() {
+        const { in: pin, out: pout } = pricing();
+        const cost = (usage.input * pin + usage.output * pout) / 1e6;
+        $("usageText").textContent = `${fmtTokens(usage.input + usage.output)} token · $${cost.toFixed(4)}`;
+        $("costSummary").textContent =
+          `Girdi ${fmtTokens(usage.input)} · Çıktı ${fmtTokens(usage.output)} token · tahmini $${cost.toFixed(4)}`;
+      }
+      $("usage").onclick = () => {
+        const { in: pin, out: pout } = pricing();
+        $("inPrice").value = pin || "";
+        $("outPrice").value = pout || "";
+        renderUsage();
+        $("costDlg").showModal();
+      };
+      $("costSave").onclick = () => {
+        const num = (el) => Math.max(0, Number(el.value) || 0);
+        try {
+          localStorage.setItem("ragentPricing", JSON.stringify({ in: num($("inPrice")), out: num($("outPrice")) }));
+        } catch {}
+        renderUsage();
+        $("costDlg").close();
+      };
+      $("costReset").onclick = () => {
+        usage.input = usage.output = 0;
+        renderUsage();
+      };
+      // ---- Görev grafiği ----
+      const tasks = new Map();
+      const taskStatus = {
+        created: ["Oluşturuldu", ""],
+        active: ["Çalışıyor", "live"],
+        waiting_user: ["Sizi bekliyor", "warn"],
+        waiting_approval: ["Onay bekliyor", "warn"],
+        waiting_agent: ["Agent bekliyor", ""],
+        paused: ["Duraklatıldı", ""],
+        completed: ["Tamamlandı", "ok"],
+        failed: ["Hata", "warn"],
+        cancelled: ["İptal", ""],
+        archived: ["Arşiv", ""],
+      };
+      function upsertTask(task) {
+        tasks.set(task.id, { ...tasks.get(task.id), ...task });
+        renderTasks();
+      }
+      function renderTasks() {
+        const list = $("taskList");
+        list.replaceChildren();
+        if (!tasks.size) {
+          const empty = document.createElement("p");
+          empty.textContent = "Henüz görev yok. /goal modunda çok ajanlı akış burada canlı görünür.";
+          list.append(empty);
+          return;
+        }
+        for (const task of tasks.values()) {
+          const card = document.createElement("div");
+          card.className = "task";
+          const head = document.createElement("div");
+          head.className = "head";
+          const role = document.createElement("span");
+          role.className = "role";
+          role.textContent = task.role || "?";
+          const title = document.createElement("span");
+          title.className = "titleText";
+          title.textContent = task.title || task.id;
+          const st = document.createElement("span");
+          st.className = "st";
+          const [label, tone] = taskStatus[task.status] || [task.status || "?", ""];
+          const dot = document.createElement("i");
+          dot.className = "dot " + tone;
+          st.append(dot, label);
+          head.append(role, title, st);
+          card.append(head);
+          const deps = Array.isArray(task.dependencies) ? task.dependencies : [];
+          if (deps.length) {
+            const line = document.createElement("div");
+            line.className = "deps";
+            for (const dep of deps) {
+              const done = tasks.get(dep)?.status === "completed";
+              const item = document.createElement("span");
+              item.className = "dep" + (done ? " done" : "");
+              item.textContent = (done ? "✓ " : "→ ") + dep;
+              line.append(item);
+            }
+            card.append(line);
+          }
+          list.append(card);
+        }
+      }
+      $("tasksBtn").onclick = () => {
+        renderTasks();
+        $("tasksDlg").showModal();
+      };
+      // ---- Rol ve model ayarları ----
+      let settings = null;
+      async function loadSettings() {
+        const selected = project;
+        settings = null;
+        try {
+          const response = await fetch(scoped("/api/settings"));
+          if (response.ok) {
+            const data = await response.json();
+            if (selected === project && data && typeof data === "object") settings = { roles: data.roles || {}, index: data.index || {} };
+          }
+        } catch {}
+      }
+      const roleNames = () => Object.keys(settings?.roles || {});
+      function fillRoleList(selected) {
+        const names = roleNames();
+        $("roleList").replaceChildren(...names.map((name) => new Option(name, name)));
+        if (selected && names.includes(selected)) $("roleList").value = selected;
+      }
+      function showRole(name) {
+        const role = settings?.roles?.[name] || {};
+        $("roleName").value = name;
+        $("roleModel").value = role.model || "";
+        $("roleProvider").value = role.provider || "";
+        $("roleBaseUrl").value = role.base_url || "";
+        $("roleFallback").value = role.fallback_model || "";
+        $("roleConcurrency").value = role.concurrency || 1;
+        $("rolePrompt").value = role.prompt || "";
+        $("roleTools").value = Array.isArray(role.tools) ? role.tools.join(", ") : role.tools || "";
+        $("roleFiles").value = Array.isArray(role.files) ? role.files.join(", ") : role.files || "";
+        $("roleMaxTokens").value = role.max_tokens || "";
+        $("rolesHint").textContent = settings
+          ? ""
+          : "Ayar servisi şu an kapalı; değişiklikler sunucuya kaydedilemez.";
+      }
+      $("roleList").onchange = () => showRole($("roleList").value);
+      function collectRoles() {
+        const hint = $("rolesHint");
+        hint.textContent = "";
+        if (!settings) {
+          hint.textContent = "Ayarlar yüklenemedi. Sayfayı yenileyip tekrar deneyin.";
+          return null;
+        }
+        const name = $("roleName").value.trim().toLowerCase();
+        if (!/^[a-z][a-z0-9_-]{0,31}$/.test(name)) {
+          hint.textContent = "Rol kimliği harfle başlamalı ve 1-32 karakter olmalı; yalnızca küçük harf, rakam, tire ve alt çizgi.";
+          return null;
+        }
+        const current = $("roleList").value;
+        if (name !== current && name in settings.roles) {
+          hint.textContent = `"${name}" kimliği zaten kullanılıyor.`;
+          return null;
+        }
+        const num = (id) => {
+          const value = Number($(id).value);
+          return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+        };
+        const list = (id) =>
+          $(id)
+            .value.split(",")
+            .map((item) => item.trim())
+            .filter(Boolean);
+        const entry = {
+          prompt: $("rolePrompt").value.trim(),
+          model: $("roleModel").value.trim(),
+          provider: $("roleProvider").value,
+          base_url: $("roleBaseUrl").value.trim(),
+          fallback_model: $("roleFallback").value.trim(),
+          tools: list("roleTools"),
+          files: list("roleFiles"),
+          max_tokens: num("roleMaxTokens") ?? undefined,
+          concurrency: Math.min(32, num("roleConcurrency") || 1),
+        };
+        const roles = { ...settings.roles };
+        if (current && current !== name) delete roles[current];
+        roles[name] = { ...settings.roles[current], ...entry };
+        return { roles, name };
+      }
+      $("roleNew").onclick = () => {
+        if (!settings) return showRole($("roleList").value);
+        fillRoleList();
+        $("roleList").value = "";
+        showRole("");
+        $("roleName").focus();
+      };
+      $("roleDelete").onclick = () => {
+        if (!settings) return;
+        if (roleNames().length <= 1) {
+          $("rolesHint").textContent = "En az bir rol kalmalı.";
+          return;
+        }
+        const name = $("roleList").value;
+        delete settings.roles[name];
+        fillRoleList(roleNames()[0]);
+        showRole($("roleList").value);
+        $("rolesHint").textContent = `"${name}" listeden çıktı. Kalıcı olması için Kaydet'e basın.`;
+      };
+      $("roleRun").onclick = () => {
+        const name = $("roleList").value || $("roleName").value.trim().toLowerCase();
+        if (!name) return;
+        $("rolesDlg").close();
+        field.value = `/code ${name} ${field.value.trim()}`.trimEnd() + " ";
+        field.focus();
+      };
+      $("rolesSave").onclick = async () => {
+        const result = collectRoles();
+        if (!result) return;
+        const target = settings;
+        $("rolesSave").disabled = true;
+        try {
+          const response = await fetch(scoped("/api/settings"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roles: result.roles }),
+          });
+          if (settings !== target) return;
+          if (!response.ok) {
+            const data = await response.json();
+            $("rolesHint").textContent = data.error || "Rol kaydedilemedi.";
+            return;
+          }
+          settings.roles = result.roles;
+          fillRoleList(result.name);
+          showRole(result.name);
+          $("rolesHint").textContent = `Kaydedildi. "/code ${result.name} ..." ile bu rolü çalıştırabilirsiniz.`;
+        } catch {
+          $("rolesHint").textContent = "Kaydedilemedi. Sunucunun erişilebilir olduğunu kontrol edin.";
+        } finally {
+          $("rolesSave").disabled = false;
+        }
+      };
+      $("rolesBtn").onclick = async () => {
+        $("rolesDlg").showModal();
+        if (!settings) await loadSettings();
+        fillRoleList();
+        showRole($("roleList").value);
+      };
+      // ---- İndeks yönetimi ----
+      const indexFields = () => ({
+        paths: $("indexPaths")
+          .value.split("\n")
+          .map((p) => p.trim())
+          .filter(Boolean),
+        exclude: $("indexExclude")
+          .value.split(",")
+          .map((p) => p.trim())
+          .filter(Boolean),
+      });
+      function treeText(folders, count) {
+        const root = { kids: new Map() };
+        for (const folder of folders) {
+          let node = root;
+          for (const part of String(folder).split(/[\\/]+/).filter(Boolean)) {
+            if (!node.kids.has(part)) node.kids.set(part, { kids: new Map() });
+            node = node.kids.get(part);
+          }
+        }
+        const lines = [];
+        const walk = (node, prefix) => {
+          const parts = [...node.kids.keys()];
+          parts.forEach((part, i) => {
+            const last = i === parts.length - 1;
+            lines.push(prefix + (last ? "└─ " : "├─ ") + part);
+            walk(node.kids.get(part), prefix + (last ? "   " : "│  "));
+          });
+        };
+        walk(root, "");
+        const shown = lines.length > 400 ? lines.slice(0, 400).concat(`… ve ${lines.length - 400} klasör daha`) : lines;
+        return `${count ?? folders.length} dosya · ${folders.length} klasör\n${shown.join("\n")}`;
+      }
+      async function indexAction(action) {
+        const hint = $("indexHint");
+        const result = $("indexResult");
+        $("indexTree").hidden = true;
+        hint.textContent = "Çalışıyor…";
+        for (const id of ["indexPreview", "indexBuild", "indexStatus", "indexDelete"]) $(id).disabled = true;
+        try {
+          const response = await fetch(scoped("/api/index"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...indexFields(),
+              action,
+              ...(action === "delete" ? { confirm: true } : {}),
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw Error(data.message || data.error || `HTTP ${response.status}`);
+          result.hidden = false;
+          result.textContent = data.message || "Tamam.";
+          hint.textContent = "";
+          const folders = Array.isArray(data.folders) ? data.folders : [];
+          if (folders.length) {
+            $("indexTree").hidden = false;
+            $("indexTree").textContent = treeText(folders, data.count);
+          }
+          if (action === "build") hint.textContent = "İndeks güncellendi. search_code bu klasörleri kullanır.";
+          if (action === "delete") {
+            $("indexConfirm").checked = false;
+            $("indexDelete").disabled = true;
+          }
+        } catch (error) {
+          hint.textContent = error.message || "İstek başarısız oldu.";
+        } finally {
+          for (const id of ["indexPreview", "indexBuild", "indexStatus"]) $(id).disabled = false;
+          $("indexDelete").disabled = !$("indexConfirm").checked;
+        }
+      }
+      $("indexConfirm").onchange = () => {
+        $("indexDelete").disabled = !$("indexConfirm").checked;
+      };
+      $("indexPreview").onclick = () => indexAction("preview");
+      $("indexBuild").onclick = () => indexAction("build");
+      $("indexStatus").onclick = () => indexAction("status");
+      $("indexDelete").onclick = () => indexAction("delete");
+      $("indexBtn").onclick = async () => {
+        $("indexDlg").showModal();
+        $("indexHint").textContent = "";
+        $("indexResult").hidden = true;
+        $("indexTree").hidden = true;
+        if (!settings) await loadSettings();
+        const index = settings?.index || {};
+        $("indexPaths").value = Array.isArray(index.paths) ? index.paths.join("\n") : index.paths || "";
+        $("indexExclude").value = Array.isArray(index.exclude) ? index.exclude.join(", ") : index.exclude || "";
+      };
+      // ---- Diff görüntüleme ----
+      $("diffBtn").onclick = async () => {
+        $("diffDlg").showModal();
+        const box = $("diffText");
+        box.replaceChildren();
+        box.textContent = "Yükleniyor…";
+        try {
+          const response = await fetch(scoped("/api/diff"));
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw Error();
+          box.replaceChildren();
+          const diff = typeof data.diff === "string" ? data.diff : "";
+          if (!diff.trim()) {
+            box.textContent = "Çalışma ağacında değişiklik yok.";
+            return;
+          }
+          for (const line of diff.split("\n")) {
+            const row = document.createElement("div");
+            row.className = line.startsWith("+")
+              ? "add"
+              : line.startsWith("-")
+                ? "del"
+                : line.startsWith("@@")
+                  ? "hunk"
+                  : /^(diff |index |new file|deleted file|--- |\+\+\+ )/.test(line)
+                    ? "meta"
+                    : "";
+            row.textContent = line || " ";
+            box.append(row);
+          }
+        } catch {
+          box.textContent = "Diff alınamadı. Proje bir git deposu değilse diff boş dönebilir.";
+        }
+      };
+      renderUsage();
       status();
+      loadProjects().finally(() => { loadSettings(); connect(); });
     </script>
   </body>
 </html>

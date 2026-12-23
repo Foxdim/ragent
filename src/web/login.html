@@ -3,12 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Fox | Giriş</title>
+    <title>Ragent | Giriş</title>
     <link rel="icon" href="data:," />
     <script>
       const scheme = matchMedia("(prefers-color-scheme: dark)");
       let saved;
-      try { saved = localStorage.getItem("foxTheme"); } catch {}
+      try { saved = localStorage.getItem("ragentTheme"); } catch {}
       document.documentElement.dataset.theme = ["light", "dark"].includes(saved)
         ? saved
         : scheme.matches ? "dark" : "light";
@@ -39,8 +39,8 @@
   <body>
     <main>
       <div class="brand">
-        <svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#f85c21" d="M1 3 13 10H23L35 3 32 22 18 33 4 22Z"/><path fill="#bc380e" d="M1 3 10 15 4 22ZM35 3 26 15 32 22Z"/><path fill="#fff2db" d="m4 22 9 1 5 6 5-6 9-1-14 11Z"/></svg>
-        <h1>Fox'a giriş</h1>
+        <svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#f85c21" d="M6 1h24a5 5 0 0 1 5 5v24a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5V6a5 5 0 0 1 5-5Z"/><path fill="#fff1ce" fill-rule="evenodd" d="M9 6h11a7.5 7.5 0 0 1 3.9 13.9L28.5 30h-7.6l-4-8.4h-2.4V30H9Zm5.5 4.6v5.6h4.6a2.8 2.8 0 0 0 0-5.6Z"/></svg>
+        <h1>Ragent'a giriş</h1>
       </div>
       <p>Harici arayüze erişmek için erişim parolasını gir.</p>
       <form id="login-form">
@@ -80,7 +80,7 @@
       document.getElementById("theme").onclick = () => {
         const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
         document.documentElement.dataset.theme = next;
-        try { localStorage.setItem("foxTheme", next); } catch {}
+        try { localStorage.setItem("ragentTheme", next); } catch {}
       };
       password.focus();
     </script>

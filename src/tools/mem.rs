@@ -10,10 +10,6 @@ pub struct Mem;
 
 const MAX_VALUE: usize = 500;
 
-fn notes_path(ctx: &Ctx) -> PathBuf {
-    ctx.cwd.join(".agent").join("notes.json")
-}
-
 fn load(path: &PathBuf) -> BTreeMap<String, String> {
     std::fs::read_to_string(path)
         .ok()
@@ -58,7 +54,12 @@ impl Tool for Mem {
             .get("op")
             .and_then(|v| v.as_str())
             .context("op gerekli")?;
-        let path = notes_path(ctx);
+        let path = crate::workspace::role_memory_path(&ctx.ragent_root, ctx.role, "PROJECT.md")?
+            .with_file_name("notes.json");
+        anyhow::ensure!(
+            crate::permissions::path_allowed(&path, &ctx.ragent_root, false),
+            "Geçersiz bellek yolu"
+        );
         match op {
             "get" => {
                 let key = args

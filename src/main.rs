@@ -2,11 +2,10 @@ mod web;
 
 use anyhow::{ensure, Context, Result};
 use clap::Parser;
-use fox::{
+use ragent::{
     agent::Agent,
     config::Config,
     orchestrator,
-    permissions::path_allowed,
     roles::{Mode, Role},
     session::Session,
     ui::Ui,
@@ -17,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 #[derive(Parser)]
 #[command(
     version,
-    about = "Fox | Yerel kodlama ajanı. Argümansız başlatıldığında web arayüzünü açar."
+    about = "Ragent | Yerel kodlama ajanı. Argümansız başlatıldığında web arayüzünü açar."
 )]
 struct Args {
     /// Görev, /proje, /dosyalar, /git, /index, /search <sorgu> veya /browser <url>
@@ -56,7 +55,7 @@ struct Args {
     resume: Option<String>,
 }
 
-fn prompted_mode(prompt: &str) -> Option<(Mode, String, Option<Role>)> {
+fn prompted_mode(prompt: &str, cfg: &Config) -> Option<(Mode, String, Option<Role>)> {
     let prompt = prompt.trim();
     let (command, rest) = prompt
         .split_once(char::is_whitespace)
@@ -68,7 +67,10 @@ fn prompted_mode(prompt: &str) -> Option<(Mode, String, Option<Role>)> {
             let rest = rest.trim();
             let mut parts = rest.splitn(2, char::is_whitespace);
             let first = parts.next().unwrap_or_default();
-            if let Ok(role) = Role::parse(first) {
+            if let Some(role) = Role::parse(first)
+                .ok()
+                .filter(|r| Role::ALL.contains(r) || cfg.role_settings.contains_key(r.as_str()))
+            {
                 Some((
                     Mode::Code,
                     parts.next().unwrap_or_default().trim().to_owned(),
@@ -96,7 +98,7 @@ async fn main() -> Result<()> {
         provider,
         args.base_url.as_deref().unwrap_or(base),
         args.model.as_deref().unwrap_or(&cfg.llm.model),
-        &std::env::var("FOX_API_KEY").unwrap_or_default(),
+        "",
     )?;
     if let Some(write) = args.write {
         cfg.permissions.write = write;
@@ -114,10 +116,7 @@ async fn main() -> Result<()> {
         .cwd
         .canonicalize()
         .context("Çalışma dizini bulunamadı")?;
-    ensure!(
-        cfg.cwd.is_dir() && path_allowed(".agent/sessions", &cfg.cwd, false),
-        "Geçersiz çalışma dizini"
-    );
+    ensure!(cfg.cwd.is_dir(), "Geçersiz çalışma dizini");
     if !args.cli && args.prompt.is_none() && args.resume.is_none() {
         cfg.gui.port = args.port.unwrap_or(cfg.gui.port);
         return web::serve(cfg).await;
@@ -127,7 +126,7 @@ async fn main() -> Result<()> {
         Some(id) => Session::load(&cfg.cwd, id)?,
         None => Session::new(&cfg.cwd)?,
     };
-    let mut agent = Agent::new(cfg.clone(), session)?;
+    let id = session.id;
     let ui = Ui {
         stats: args.stats,
         web: None,
@@ -140,7 +139,7 @@ async fn main() -> Result<()> {
         let prompt = if let Some(prompt) = &args.prompt {
             prompt.clone()
         } else {
-            print!("fox > ");
+            print!("ragent > ");
             std::io::stdout().flush()?;
             if std::io::stdin().read_line(&mut line)? == 0 || line.trim() == "/exit" {
                 break;
@@ -150,17 +149,20 @@ async fn main() -> Result<()> {
             }
             line.trim().to_owned()
         };
-        let prompted = prompted_mode(&prompt);
+        cfg.reload_project()?;
+        let session = Session::load(&cfg.cwd, &id)?;
+        let prompted = prompted_mode(&prompt, &cfg);
         let cancel = CancellationToken::new();
         let result = if let Some((mode, task, role)) = prompted.or_else(|| {
-            (cli_mode.is_some() || cli_role.is_some())
+            (cli_mode.is_some() || cli_role.is_some() || !prompt.starts_with('/'))
                 .then(|| (cli_mode.unwrap_or(Mode::Code), prompt.clone(), cli_role))
         }) {
             tokio::select! {
-                result = orchestrator::run(&cfg, &task, mode, role, &ui, &cancel) => result.map(|_| ()),
+                result = orchestrator::run_session(&cfg, &task, mode, role, &ui, &cancel,session) => result.map(|_| ()),
                 _ = tokio::signal::ctrl_c() => { cancel.cancel(); Err(anyhow::anyhow!("İptal edildi")) }
             }
         } else {
+            let mut agent = Agent::new(cfg.clone(), session)?;
             tokio::select! {
                 result = agent.turn(&prompt, &ui, &cancel) => result,
                 _ = tokio::signal::ctrl_c() => { cancel.cancel(); Err(anyhow::anyhow!("İptal edildi")) }

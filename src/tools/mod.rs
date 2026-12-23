@@ -27,6 +27,8 @@ pub enum Kind {
 
 /// Tool cagrisi baglami.
 pub struct Ctx {
+    pub task_files: Vec<String>,
+    pub role_files: Vec<String>,
     pub indexing: crate::config::IndexingConfig,
     pub cwd: PathBuf,
     pub ragent_root: PathBuf,
@@ -48,6 +50,8 @@ impl Ctx {
         cancel: CancellationToken,
     ) -> Self {
         Self {
+            task_files: vec![],
+            role_files: vec![],
             indexing: Default::default(),
             cwd,
             ragent_root,

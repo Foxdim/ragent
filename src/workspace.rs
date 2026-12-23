@@ -45,14 +45,8 @@ pub fn ensure_layout(root: &Path) -> Result<()> {
         "Geçersiz .ragent dizini"
     );
     std::fs::create_dir_all(&base)?;
-    for role in Role::ALL {
-        if !role.is_manager() {
-            let dir = base.join("agents").join(role.as_str());
-            anyhow::ensure!(!dir.is_symlink(), "Geçersiz ajan dizini");
-            std::fs::create_dir_all(dir)?;
-        }
-    }
     let config = base.join("config.json");
+    anyhow::ensure!(!config.is_symlink(), "Geçersiz ayar dosyası");
     if !config.exists() {
         let roles = Role::ALL
             .iter()
@@ -100,20 +94,8 @@ pub fn ensure_layout(root: &Path) -> Result<()> {
         &base.join("CHANGE.md"),
         "# Değişiklikler\n\nYalnızca Manager okur ve yazar.\n".as_bytes(),
     )?;
-    for role in Role::ALL {
-        if !role.is_manager() {
-            let dir = base.join("agents").join(role.as_str());
-            write_new(
-                &dir.join("PROJECT.md"),
-                format!("# {} projesi\n", role.as_str()).as_bytes(),
-            )?;
-            write_new(&dir.join("CHANGE.md"), "# Değişiklikler\n".as_bytes())?;
-        }
-    }
-    write_new(
-        &base.join(".gitignore"),
-        b"index.db*\nCHANGE.md\ncontracts.md\n",
-    )?;
+    write_new(&base.join("DECISIONS.md"), "# Teknik kararlar\n".as_bytes())?;
+    write_new(&base.join(".gitignore"), b"index.db*\n")?;
     Ok(())
 }
 
@@ -123,8 +105,13 @@ fn write_new(path: &Path, content: &[u8]) -> Result<()> {
         return Ok(());
     }
     use std::io::Write as _;
-    let mut file = std::fs::File::create_new(path)?;
+    let mut file = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;
     file.write_all(content)?;
+    if let Err(e) = file.persist_noclobber(path) {
+        if e.error.kind() != std::io::ErrorKind::AlreadyExists || path.is_symlink() {
+            return Err(e.error.into());
+        }
+    }
     Ok(())
 }
 
@@ -145,7 +132,10 @@ pub fn resolve_path(cwd: &Path, ragent_root: &Path, path: &str) -> PathBuf {
 pub fn role_memory_path(root: &Path, role: Role, file: &str) -> Result<PathBuf> {
     if role.is_manager() {
         anyhow::ensure!(
-            matches!(file, "PROJECT.md" | "CHANGE.md" | "contracts.md"),
+            matches!(
+                file,
+                "PROJECT.md" | "CHANGE.md" | "contracts.md" | "DECISIONS.md"
+            ),
             "Manager yalnızca ortak dosyaları yazabilir"
         );
         return Ok(root.join(".ragent").join(file));
@@ -154,7 +144,57 @@ pub fn role_memory_path(root: &Path, role: Role, file: &str) -> Result<PathBuf> 
         matches!(file, "PROJECT.md" | "CHANGE.md"),
         "Rol yalnızca kendi PROJECT.md ve CHANGE.md dosyalarını yazabilir"
     );
-    Ok(root.join(".ragent/agents").join(role.as_str()).join(file))
+    let dir = root.join(".ragent/agents").join(role.as_str());
+    anyhow::ensure!(
+        crate::permissions::path_allowed(dir.join(file), root, false),
+        "Geçersiz bellek yolu"
+    );
+    std::fs::create_dir_all(&dir)?;
+    Ok(dir.join(file))
+}
+
+pub fn record(root: &Path, role: Role, text: &str) -> Result<()> {
+    use std::io::Write;
+    let change = role_memory_path(root, role, "CHANGE.md")?;
+    let project = role_memory_path(root, role, "PROJECT.md")?;
+    for p in [&change, &project] {
+        anyhow::ensure!(
+            crate::permissions::path_allowed(p, root, false),
+            "Geçersiz bellek yolu"
+        );
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&change)?;
+    file.lock()?;
+    let now = rusqlite::Connection::open_in_memory()?.query_row(
+        "SELECT strftime('%Y-%m-%d %H:%M:%f','now')",
+        [],
+        |r| r.get::<_, String>(0),
+    )?;
+    if file.metadata()?.len() > 128 * 1024 {
+        let archive = change.with_file_name(format!("CHANGE-{}.md", now.replace(':', "-")));
+        let history = std::fs::read_to_string(&change)?;
+        std::fs::File::create_new(&archive)?.write_all(history.as_bytes())?;
+        file.set_len(0)?;
+        writeln!(
+            file,
+            "# Arşiv özeti: {} kayıt\n{}",
+            history.matches("\n## ").count(),
+            crate::tools::clip_head_tail(&history, 500, 1000)
+        )?;
+    }
+    let text = crate::tools::clip_head_tail(text, 3500, 1500);
+    writeln!(file, "\n## {now} UTC / {}\n{text}", role.as_str())?;
+    let previous = std::fs::read_to_string(&project).unwrap_or_default();
+    let marker = "\n<!-- ragent-latest -->";
+    let notes = previous.split(marker).next().unwrap_or_default();
+    std::fs::write(
+        project,
+        format!("{notes}{marker}\n## Son görev ({now})\n{text}\n"),
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -180,6 +220,12 @@ mod tests {
         std::fs::create_dir_all(&dir)?;
         ensure_layout(&dir)?;
         assert!(!dir.join(".ragent/index.db").exists());
+        assert!(!dir.join(".ragent/agents/backend").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.join(".ragent/.gitignore"))?,
+            "index.db*\n"
+        );
+        record(&dir, Role::Backend, "test")?;
         assert!(dir.join(".ragent/agents/backend/CHANGE.md").is_file());
         assert!(!std::fs::read_to_string(dir.join(".ragent/config.json"))?.contains("api_key"));
         std::fs::write(dir.join(".ragent/PROJECT.md"), "keep")?;

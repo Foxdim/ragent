@@ -15,10 +15,13 @@ pub struct LlmConfig {
     pub api_key: String,
     pub model: String,
     pub fallback_model: String,
+    pub escalation_model: String,
     pub max_attempts: u32,
     pub temperature: f32,
     pub max_tokens: u32,
     pub ctx_size: u32,
+    /// 0 = otomatik: yerel uçta 1, uzakta 4.
+    pub concurrency: usize,
     pub tool_mode: String,
     pub timeout_s: u64,
     pub extra_body: BTreeMap<String, Value>,
@@ -32,10 +35,12 @@ impl Default for LlmConfig {
             api_key: String::new(),
             model: String::new(),
             fallback_model: String::new(),
+            escalation_model: String::new(),
             max_attempts: 3,
             temperature: 0.2,
             max_tokens: 2048,
             ctx_size: 32768,
+            concurrency: 0,
             tool_mode: "native".into(),
             timeout_s: 300,
             extra_body: BTreeMap::new(),
@@ -120,6 +125,9 @@ pub struct PermissionsConfig {
     pub exec: String,
     pub allow_outside: bool,
     pub read_outside: bool,
+    /// manual: orta+yüksek sorulur; delegated: orta allowlist'teyse otomatik.
+    pub mode: String,
+    pub allowlist: Vec<String>,
 }
 
 impl Default for PermissionsConfig {
@@ -129,6 +137,8 @@ impl Default for PermissionsConfig {
             exec: "ask".into(),
             allow_outside: false,
             read_outside: false,
+            mode: "manual".into(),
+            allowlist: Vec::new(),
         }
     }
 }
@@ -223,6 +233,9 @@ pub struct Config {
     pub shell: ShellConfig,
     pub orchestrator: OrchestratorConfig,
     pub indexing: IndexingConfig,
+    /// Aktif görevin dosya kapsamı; her istekte doldurulur, ayarlarda tutulmaz.
+    #[serde(skip)]
+    pub task_files: Vec<String>,
     #[serde(skip)]
     pub role_settings: BTreeMap<String, RoleSettings>,
     #[serde(skip)]
@@ -241,6 +254,7 @@ impl Default for Config {
             shell: ShellConfig::default(),
             orchestrator: OrchestratorConfig::default(),
             indexing: IndexingConfig::default(),
+            task_files: Vec::new(),
             role_settings: BTreeMap::new(),
             ragent_root: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
             cwd: std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
@@ -264,25 +278,25 @@ impl Config {
                 .map_err(|_| anyhow::anyhow!("Geçersiz TOML: {}", path.display()))?;
         }
 
-        // FOX_CWD: run.bat cagrildigi dizini buraya koyar.
-        if let Ok(cwd) = std::env::var("FOX_CWD") {
+        // RAGENT_CWD: run.bat cagrildigi dizini buraya koyar.
+        if let Ok(cwd) = std::env::var("RAGENT_CWD") {
             if !cwd.is_empty() {
                 cfg.cwd = PathBuf::from(cwd);
             }
         }
 
         // Env eslemesi.
-        if let Ok(port) = std::env::var("FOX_PORT") {
-            cfg.gui.port = port.parse().context("FOX_PORT geçersiz")?;
+        if let Ok(port) = std::env::var("RAGENT_PORT") {
+            cfg.gui.port = port.parse().context("RAGENT_PORT geçersiz")?;
         }
-        if let Ok(v) = std::env::var("FOX_PROVIDER") {
+        if let Ok(v) = std::env::var("RAGENT_PROVIDER") {
             if cfg.llm.provider != v {
                 cfg.llm.provider = v;
                 cfg.llm.api_key.clear();
                 cfg.llm.base_url.clear();
             }
         }
-        if let Ok(v) = std::env::var("FOX_BASE_URL") {
+        if let Ok(v) = std::env::var("RAGENT_BASE_URL") {
             if !v.is_empty() {
                 if cfg.llm.base_url != v {
                     cfg.llm.api_key.clear();
@@ -290,33 +304,33 @@ impl Config {
                 cfg.llm.base_url = v;
             }
         }
-        if let Ok(v) = std::env::var("FOX_API_KEY") {
+        if let Ok(v) = std::env::var("RAGENT_API_KEY") {
             cfg.llm.api_key = v;
         }
-        if let Ok(v) = std::env::var("FOX_MODEL") {
+        if let Ok(v) = std::env::var("RAGENT_MODEL") {
             if !v.is_empty() {
                 cfg.llm.model = v;
             }
         }
-        if let Ok(v) = std::env::var("FOX_CTX") {
+        if let Ok(v) = std::env::var("RAGENT_CTX") {
             if let Ok(n) = v.parse() {
                 cfg.llm.ctx_size = n;
             }
         }
-        if let Ok(v) = std::env::var("FOX_FALLBACK_MODEL") {
+        if let Ok(v) = std::env::var("RAGENT_FALLBACK_MODEL") {
             if !v.is_empty() {
                 cfg.llm.fallback_model = v;
             }
         }
-        if let Ok(v) = std::env::var("FOX_GUI_HOST") {
+        if let Ok(v) = std::env::var("RAGENT_GUI_HOST") {
             if !v.is_empty() {
                 cfg.gui.host = v;
             }
         }
-        if let Ok(v) = std::env::var("FOX_GUI_PASSWORD") {
+        if let Ok(v) = std::env::var("RAGENT_GUI_PASSWORD") {
             cfg.gui.password = v;
         }
-        cfg.ragent_root = if let Ok(v) = std::env::var("FOX_RAGENT_ROOT") {
+        cfg.ragent_root = if let Ok(v) = std::env::var("RAGENT_ROOT") {
             if v.is_empty() {
                 workspace::resolve_ragent_root(&cfg.cwd)?
             } else {
@@ -334,24 +348,115 @@ impl Config {
         if path.is_file() {
             let value: Value = serde_json::from_str(&std::fs::read_to_string(&path)?)
                 .context("Geçersiz .ragent/config.json")?;
-            reject_sensitive_keys(&value, "config.json")?;
-            if let Some(roles) = value["roles"].as_object() {
-                for (name, settings) in roles {
-                    Role::parse(name)?;
-                    let parsed: RoleSettings = serde_json::from_value(settings.clone())?;
-                    cfg.role_settings.insert(name.clone(), parsed);
-                }
-            }
-            if !value["orchestrator"].is_null() {
-                cfg.orchestrator = serde_json::from_value(value["orchestrator"].clone())?;
-            }
-            if !value["index"].is_null() {
-                cfg.indexing = serde_json::from_value(value["index"].clone())?;
-            }
+            cfg.apply_project_json(&value)?;
         }
 
         Ok(cfg)
     }
+
+    /// .ragent/config.json dosyasını yeniden okur (GUI kaydı sonrası sıcak yükleme).
+    /// Dosya yoksa mevcut ayarlar korunur.
+    pub fn reload_project(&mut self) -> Result<()> {
+        let path = self.ragent_root.join(".ragent/config.json");
+        if !path.is_file() {
+            return Ok(());
+        }
+        let value: Value = serde_json::from_str(&std::fs::read_to_string(&path)?)
+            .context("Geçersiz .ragent/config.json")?;
+        self.apply_project_json(&value)?;
+        Ok(())
+    }
+
+    /// GUI'nin kaydetmeden önce kullanabileceği doğrulama: gizli anahtarları,
+    /// rol adlarını ve tüm alt yapılandırmaları reddeder.
+    pub fn validate_project(value: &Value) -> Result<()> {
+        reject_sensitive_keys(value, "config.json")?;
+        if let Some(roles) = value.get("roles") {
+            anyhow::ensure!(roles.is_object(), "roles bir nesne olmalı");
+            for (name, settings) in roles.as_object().unwrap() {
+                Role::parse(name)?;
+                serde_json::from_value::<RoleSettings>(settings.clone())
+                    .with_context(|| format!("Geçersiz rol ayarı: {name}"))?;
+            }
+        }
+        for key in ["orchestrator", "index"] {
+            if let Some(section) = value.get(key) {
+                if section.is_null() {
+                    continue;
+                }
+                anyhow::ensure!(section.is_object(), "{key} bir nesne olmalı");
+            }
+        }
+        if let Some(permissions) = value.get("permissions") {
+            if let Some(mode) = permissions.get("mode").and_then(Value::as_str) {
+                anyhow::ensure!(
+                    matches!(mode, "manual" | "delegated"),
+                    "permissions.mode manual veya delegated olmalı"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_project_json(&mut self, value: &Value) -> Result<()> {
+        Self::validate_project(value)?;
+        let mut roles = BTreeMap::new();
+        if let Some(list) = value["roles"].as_object() {
+            for (name, settings) in list {
+                Role::parse(name)?;
+                let parsed: RoleSettings = serde_json::from_value(settings.clone())?;
+                roles.insert(name.clone(), parsed);
+            }
+        }
+        if value["roles"].is_object() {
+            self.role_settings = roles;
+        }
+        if !value["orchestrator"].is_null() {
+            self.orchestrator = serde_json::from_value(value["orchestrator"].clone())?;
+        }
+        if !value["index"].is_null() {
+            self.indexing = serde_json::from_value(value["index"].clone())?;
+        }
+        if !value["permissions"].is_null() {
+            let requested: PermissionsConfig =
+                serde_json::from_value(value["permissions"].clone())?;
+            // Proje yalnızca sıkılaştırabilir; yüksek seviye hiçbir modda otomatik olmaz.
+            let rank = |level: &str| match level {
+                "deny" => 0,
+                "ask" => 1,
+                _ => 2,
+            };
+            let stricter = |current: String, other: String| {
+                if rank(&other) <= rank(&current) {
+                    other
+                } else {
+                    current
+                }
+            };
+            if requested.mode == "manual" {
+                self.permissions.mode = "manual".into();
+            }
+            self.permissions.write =
+                stricter(self.permissions.write.clone(), requested.write.clone());
+            self.permissions.exec = stricter(self.permissions.exec.clone(), requested.exec.clone());
+            if self.permissions.mode == "delegated" {
+                self.permissions
+                    .allowlist
+                    .retain(|cmd| requested.allowlist.contains(cmd));
+            }
+        }
+        Ok(())
+    }
+
+    /// Rolün varsayılan ayarları + .ragent/config.json üzerindeki geçersiz kılma.
+    pub fn role_settings(&self, role: Role) -> RoleSettings {
+        let mut settings = RoleSettings::for_role(role);
+        if let Some(override_settings) = self.role_settings.get(role.as_str()) {
+            merge_settings(&mut settings, override_settings);
+        }
+        settings
+    }
+
     pub fn role_llm(&self, role: Role) -> Result<LlmConfig> {
         let mut llm = self.llm.clone();
         if let Some(settings) = self.role_settings.get(role.as_str()) {
@@ -377,6 +482,16 @@ impl Config {
             if !settings.fallback_model.is_empty() {
                 llm.fallback_model = settings.fallback_model.clone();
             }
+            if !settings.escalation_model.is_empty() {
+                llm.escalation_model = settings.escalation_model.clone();
+            }
+            if settings.max_tokens > 0 {
+                llm.max_tokens = settings.max_tokens;
+            }
+            if settings.timeout_s > 0 {
+                llm.timeout_s = settings.timeout_s;
+            }
+            llm.concurrency = settings.concurrency;
         }
         Ok(llm)
     }
@@ -395,6 +510,42 @@ impl Config {
             }
         }
         permissions
+    }
+}
+
+fn merge_settings(base: &mut RoleSettings, over: &RoleSettings) {
+    macro_rules! take_str {
+        ($field:ident) => {
+            if !over.$field.is_empty() {
+                base.$field.clone_from(&over.$field);
+            }
+        };
+    }
+    take_str!(provider);
+    take_str!(base_url);
+    take_str!(model);
+    take_str!(fallback_model);
+    take_str!(escalation_model);
+    take_str!(prompt);
+    take_str!(write);
+    take_str!(exec);
+    if !over.tools.is_empty() {
+        base.tools.clone_from(&over.tools);
+    }
+    if !over.files.is_empty() {
+        base.files.clone_from(&over.files);
+    }
+    if over.max_tokens > 0 {
+        base.max_tokens = over.max_tokens;
+    }
+    if over.timeout_s > 0 {
+        base.timeout_s = over.timeout_s;
+    }
+    if over.max_attempts > 0 {
+        base.max_attempts = over.max_attempts;
+    }
+    if over.concurrency > 0 {
+        base.concurrency = over.concurrency;
     }
 }
 
@@ -457,8 +608,134 @@ mod tests {
         assert_eq!(cfg.gui.port, 4321);
         assert_eq!(cfg.llm.tool_mode, "native");
         assert_eq!(cfg.permissions.write, "ask");
+        assert_eq!(cfg.permissions.mode, "manual");
+        assert!(cfg.permissions.allowlist.is_empty());
+        assert!(cfg.task_files.is_empty());
         assert!(cfg.llm.extra_body.is_empty());
         assert!(cfg.llm.base_url.is_empty());
+    }
+
+    #[test]
+    fn task_files_skipped_in_serialization() {
+        let mut cfg = Config::default();
+        cfg.task_files.push("src/main.rs".into());
+        let text = toml::to_string(&cfg).unwrap();
+        assert!(!text.contains("task_files"));
+        assert!(!text.contains("main.rs"));
+    }
+
+    #[test]
+    fn validate_project_rejects_secrets_and_bad_roles() {
+        assert!(Config::validate_project(&serde_json::json!({"roles": {}})).is_ok());
+        assert!(Config::validate_project(&serde_json::json!({
+            "roles": {"devops": {"model": "x"}}
+        }))
+        .is_ok());
+        assert!(Config::validate_project(&serde_json::json!({
+            "roles": {"translator": {"model": "x"}}
+        }))
+        .is_ok());
+        assert!(Config::validate_project(&serde_json::json!({
+            "roles": {"backend": {"api_key": "sk-live"}}
+        }))
+        .is_err());
+        assert!(Config::validate_project(&serde_json::json!({
+            "llm": {"password": "x"}
+        }))
+        .is_err());
+        assert!(Config::validate_project(&serde_json::json!({
+            "permissions": {"mode": "yolo"}
+        }))
+        .is_err());
+        assert!(Config::validate_project(&serde_json::json!({
+            "permissions": {"mode": "delegated", "allowlist": ["run"]}
+        }))
+        .is_ok());
+        assert!(Config::validate_project(&serde_json::json!({"roles": 5})).is_err());
+    }
+
+    #[test]
+    fn role_settings_merge_defaults_and_overrides() {
+        let mut cfg = Config::default();
+        let base = cfg.role_settings(Role::Backend);
+        assert!(!base.prompt.is_empty());
+        assert_eq!(base.concurrency, 1);
+        cfg.role_settings.insert(
+            "backend".into(),
+            RoleSettings {
+                model: "gpt-big".into(),
+                max_tokens: 4096,
+                ..Default::default()
+            },
+        );
+        let merged = cfg.role_settings(Role::Backend);
+        assert_eq!(merged.model, "gpt-big");
+        assert_eq!(merged.max_tokens, 4096);
+        assert!(!merged.prompt.is_empty(), "default prompt korunur");
+        let manager = cfg.role_settings(Role::Manager);
+        assert_eq!(manager.exec, "deny");
+    }
+
+    #[test]
+    fn role_llm_applies_settings_including_anthropic_fields() {
+        let mut cfg = Config::default();
+        cfg.role_settings.insert(
+            "reviewer".into(),
+            RoleSettings {
+                provider: "anthropic".into(),
+                model: "claude-review".into(),
+                fallback_model: "claude-small".into(),
+                escalation_model: "claude-strong".into(),
+                max_tokens: 8192,
+                timeout_s: 120,
+                max_attempts: 2,
+                concurrency: 2,
+                ..Default::default()
+            },
+        );
+        let llm = cfg.role_llm(Role::Reviewer).unwrap();
+        assert_eq!(llm.provider, "anthropic");
+        assert_eq!(llm.model, "claude-review");
+        assert_eq!(llm.fallback_model, "claude-small");
+        assert_eq!(llm.escalation_model, "claude-strong");
+        assert_eq!(llm.max_tokens, 8192);
+        assert_eq!(llm.timeout_s, 120);
+        assert_eq!(llm.max_attempts, 2);
+        assert_eq!(llm.concurrency, 2);
+        let fallback = cfg.role_llm(Role::Backend).unwrap();
+        assert_eq!(fallback.model, cfg.llm.model);
+    }
+
+    #[test]
+    fn reload_project_applies_and_restricts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        let mut cfg = Config {
+            ragent_root: dir.clone(),
+            ..Default::default()
+        };
+        std::fs::create_dir_all(dir.join(".ragent")).unwrap();
+        std::fs::write(
+            dir.join(".ragent/config.json"),
+            r#"{"roles":{"database":{"model":"pg"}},"permissions":{"mode":"delegated","allowlist":["run"],"write":"auto"}}"#,
+        )
+        .unwrap();
+        cfg.reload_project().unwrap();
+        assert_eq!(cfg.role_settings["database"].model, "pg");
+        assert_eq!(cfg.permissions.mode, "manual");
+        assert!(cfg.permissions.allowlist.is_empty());
+        cfg.permissions.mode = "delegated".into();
+        cfg.permissions.allowlist = vec!["cargo test".into()];
+        cfg.reload_project().unwrap();
+        assert!(cfg.permissions.allowlist.is_empty());
+        assert_eq!(cfg.permissions.write, "ask", "otomatik yazma kabul edilmez");
+        std::fs::write(
+            dir.join(".ragent/config.json"),
+            r#"{"roles":{"database":{"model":"pg2"}}}"#,
+        )
+        .unwrap();
+        cfg.reload_project().unwrap();
+        assert_eq!(cfg.role_settings["database"].model, "pg2");
     }
 
     #[test]

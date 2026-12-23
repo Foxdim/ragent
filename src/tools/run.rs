@@ -42,10 +42,25 @@ impl Tool for Run {
         }
         command
             .current_dir(&ctx.cwd)
-            .env_remove("FOX_API_KEY")
-            .env_remove("FOX_GUI_PASSWORD")
-            .env_remove("OPENAI_API_KEY")
-            .env_remove("ANTHROPIC_API_KEY")
+            .env_clear()
+            .envs(std::env::vars_os().filter(|(k, _)| {
+                matches!(
+                    k.to_string_lossy().to_ascii_uppercase().as_str(),
+                    "PATH"
+                        | "HOME"
+                        | "LANG"
+                        | "TMPDIR"
+                        | "TEMP"
+                        | "TMP"
+                        | "SYSTEMROOT"
+                        | "USERPROFILE"
+                        | "APPDATA"
+                        | "LOCALAPPDATA"
+                        | "PATHEXT"
+                        | "CARGO_HOME"
+                        | "RUSTUP_HOME"
+                )
+            }))
             .kill_on_drop(true)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
