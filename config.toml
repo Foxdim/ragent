@@ -1,0 +1,25 @@
+[gui]
+port = 4321                     # FOX_PORT veya --port
+
+[llm]
+provider    = "openai"           # openai | anthropic
+base_url    = ""                 # OpenAI-compatible API root, including /v1
+model       = ""                 # Select in the GUI or use FOX_MODEL
+# Use FOX_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY. Never commit keys.
+temperature = 0.2
+max_tokens  = 2048
+ctx_size    = 32768              # compaction esigi icin
+tool_mode   = "native"           # "native" | "json"
+timeout_s   = 300
+
+[agent]
+max_steps  = 40
+keep_turns = 6
+
+[permissions]
+write = "ask"                    # ask | auto | deny
+exec  = "ask"
+allow_outside = false
+
+[shell]
+windows = "powershell"           # powershell | cmd | bash

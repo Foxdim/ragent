@@ -1,0 +1,21 @@
+{
+  "name": "ragent-runtime",
+  "private": true,
+  "version": "0.1.0",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "playwright": "1.66.1"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "4.1.1"
+  },
+  "overrides": {
+    "@vscode/vsce": { "minimatch": "11.0.22" }
+  },
+  "scripts": {
+    "test:gui": "node --test tests/gui.mjs",
+    "vsix": "node install.mjs --package-only",
+    "setup": "node install.mjs"
+  }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "fox"
+version = "0.1.0"
+edition = "2021"
+description = "Minimal-prefill, hiz odakli yerel model ajanı"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+axum = { version = "0.7", features = ["ws"] }
+clap = { version = "4", features = ["derive"] }
+futures-util = "0.3"
+ignore = "0.4"
+owo-colors = "4"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "process", "signal", "io-std", "io-util", "net"] }
+tokio-util = "0.7"
+toml = "0.8"

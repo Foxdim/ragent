@@ -1,0 +1,76 @@
+{
+  "name": "ragent",
+  "displayName": "Ragent",
+  "publisher": "foxdim",
+  "description": "Fox ile sohbet, yerel Bekko kod indeksleme ve anlamsal arama.",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Foxdim/ragent.git"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "main": "./extension.js",
+  "files": ["extension.js", "LICENSE"],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "ragent.open",
+        "title": "Ragent: Sohbeti Aç"
+      },
+      {
+        "command": "ragent.external",
+        "title": "Ragent: Tarayıcıda Aç"
+      },
+      {
+        "command": "ragent.index",
+        "title": "Ragent: Kodu İndeksle"
+      },
+      {
+        "command": "ragent.search",
+        "title": "Ragent: Kodda Anlamsal Ara"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "ragent.search",
+          "when": "editorHasSelection && isWorkspaceTrusted",
+          "group": "navigation@10"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Ragent",
+      "properties": {
+        "ragent.port": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 4321,
+          "scope": "machine",
+          "description": "Fox arayüzünün yerel portu."
+        },
+        "ragent.binary": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Kurulu Fox programının tam yolu. Boşsa ~/.ragent/bin kullanılır."
+        }
+      }
+    }
+  }
+}
